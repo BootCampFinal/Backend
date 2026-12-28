@@ -28,8 +28,9 @@
 $env:SPRING_DATASOURCE_PASSWORD = "내 비밀번호"
 .\gradlew.bat bootRun
 .\gradlew.bat build   # 빌드와 테스트
+.\gradlew.bat test --tests "*ArchitectureTest"   # 구조 검사만. MySQL 없이 된다
 ```
 
 ## 폴더
 
-기능 폴더는 그 기능을 만들 때 `com.mijeong` 아래에 더한다. 이름과 의존 방향은 Docs의 `conventions.md`를 따른다. DB 마이그레이션은 `src/main/resources/db/migration/`에 둔다.
+기능 폴더는 그 기능을 만들 때 `com.mijeong` 아래에 더하고, 안을 `presentation`, `application`, `domain`, `infrastructure`로 나눈다. 이름과 의존 방향은 Docs의 `conventions.md`를 따르고, `ArchitectureTest`가 검사한다. DB 마이그레이션은 `src/main/resources/db/migration/`에 둔다.
