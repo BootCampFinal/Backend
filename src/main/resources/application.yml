@@ -16,6 +16,22 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+      # DB 오류 문구에 이메일 같은 저장 값이 들어 있어 Hibernate가 따로 찍지 않게 한다
+      hibernate.jdbc.log.errors: false
+  session:
+    # 로그인 유지 기간. 아래 쿠키의 max-age와 같아야 한다
+    timeout: 14d
+    jdbc:
+      # 테이블은 Flyway의 V1에 있다
+      initialize-schema: never
+server:
+  servlet:
+    session:
+      cookie:
+        # 브라우저를 닫아도 남고, 로그인한 때부터 14일 뒤에 지워진다
+        max-age: 14d
+        http-only: true
+        same-site: lax
 springdoc:
   api-docs:
     # API 문서(/v3/api-docs). 배포한 서버에서 열리지 않게 꺼 둔다. 개발할 때만 환경변수 SPRINGDOC_APIDOCS_ENABLED=true로 켠다

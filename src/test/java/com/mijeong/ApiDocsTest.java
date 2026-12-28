@@ -1,5 +1,6 @@
 package com.mijeong;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,6 +44,23 @@ class ApiDocsTest {
 					.andExpect(status().isOk())
 					.andExpect(jsonPath("$.openapi").exists())
 					.andExpect(jsonPath("$.paths['/api/sample'].get").exists());
+		}
+
+		@Test
+		void 응답의_칸은_모두_필수이고_비울_수_있는_칸만_null을_허용한다(@Autowired MockMvc mvc) throws Exception {
+			String schemas = "$.components.schemas";
+			mvc.perform(get("/v3/api-docs"))
+					.andExpect(jsonPath(schemas + ".UserView.required", containsInAnyOrder("id", "email", "nickname")))
+					.andExpect(jsonPath(schemas + ".UserView.properties.email.type", containsInAnyOrder("string", "null")))
+					.andExpect(jsonPath(schemas + ".UserView.properties.nickname.type").value("string"))
+					.andExpect(jsonPath(schemas + ".ApiResponseUserView.required",
+							containsInAnyOrder("success", "data", "error")))
+					.andExpect(jsonPath(schemas + ".ApiResponseUserView.properties.error.anyOf[1].type").value("null"))
+					.andExpect(jsonPath(schemas + ".ApiResponseUserView.properties.data.$ref").exists())
+					.andExpect(jsonPath(schemas + ".ErrorBody.required",
+							containsInAnyOrder("code", "message", "fieldErrors", "details")))
+					// 로그인한 이용자 번호는 세션에서 얻으므로 요청 값으로 나오지 않는다
+					.andExpect(jsonPath("$.paths['/api/me'].get.parameters").doesNotExist());
 		}
 	}
 
