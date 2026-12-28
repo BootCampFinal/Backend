@@ -2,6 +2,7 @@ package com.mijeong.global.security;
 
 import com.mijeong.global.error.ErrorCode;
 import jakarta.servlet.DispatcherType;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -16,7 +17,9 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 @Configuration
 class SecurityConfig {
 
+	// 장소 자료 넣기(import)처럼 웹 서버 없이 켤 때는 HttpSecurity가 없어 만들지 않는다
 	@Bean
+	@ConditionalOnWebApplication
 	SecurityFilterChain securityFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
 			SecurityContextRepository securityContextRepository, SecurityErrorWriter errorWriter) {
 		return http
