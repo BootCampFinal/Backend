@@ -1,0 +1,19 @@
+package com.mijeong.trip.domain.repository;
+
+import com.mijeong.trip.domain.model.Place;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+
+/** 조회는 지우지 않은 후보지만 돌려준다. */
+public interface PlaceRepository {
+
+	/** 새 번호를 돌려준다. */
+	long add(Place place);
+
+	/** 담은 순서. */
+	List<Place> findAllByRoomId(long roomId);
+
+	/** 받은 공공 자료 번호 가운데 이 회의실에 이미 담은 것. */
+	Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds);
+}

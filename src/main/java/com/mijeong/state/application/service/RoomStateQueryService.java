@@ -6,12 +6,16 @@ import com.mijeong.room.application.usecase.RoomQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateView;
 import com.mijeong.state.application.usecase.RoomStateView.StateMember;
+import com.mijeong.state.application.usecase.RoomStateView.StatePlace;
 import com.mijeong.state.application.usecase.RoomStateView.StateRoom;
 import com.mijeong.trip.application.usecase.TripPlanQueryUseCase;
 import com.mijeong.trip.application.usecase.TripPlanView;
+import com.mijeong.trip.application.usecase.TripPlanView.PlaceView;
 import com.mijeong.user.application.usecase.UserQueryUseCase;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -36,22 +40,36 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 	public RoomStateView getState(long roomId, long userId, @Nullable Long since) {
 		// 일행인지는 여기서 확인된다
 		long version = roomQueryUseCase.getVersion(roomId, userId);
-		// 한계: 접속한 사람, 편집 권한 요청, 후보지, 일정은 그 기능의 이슈에서 채운다
+		// 한계: 접속한 사람, 편집 권한 요청, 일정은 그 기능의 이슈에서 채운다
 		List<Long> onlineMemberIds = List.of();
 		if (since != null && since == version) {
 			return RoomStateView.unchanged(version, onlineMemberIds);
 		}
 		RoomDetailView room = roomQueryUseCase.getDetail(roomId, userId);
 		TripPlanView plan = tripPlanQueryUseCase.getPlan(roomId);
+		Map<Long, String> nicknames = getNicknames(room.members(), plan.places());
 		return new RoomStateView(true, room.version(), onlineMemberIds, room.myMemberId(), toStateRoom(room),
-				toStateMembers(room.members()), List.of(), plan.folders(), plan.tags(), List.of(), List.of());
+				toStateMembers(room.members(), nicknames), List.of(), plan.folders(), plan.tags(),
+				toStatePlaces(plan.places(), nicknames), List.of());
 	}
 
-	private List<StateMember> toStateMembers(List<MemberView> members) {
-		Map<Long, String> nicknames = userQueryUseCase
-				.getNicknames(members.stream().map(MemberView::userId).toList());
+	/** 담은 사람은 나갔거나 내보내져 일행에 없을 수 있다 (T-26). */
+	private Map<Long, String> getNicknames(List<MemberView> members, List<PlaceView> places) {
+		return userQueryUseCase.getNicknames(Stream.concat(members.stream().map(MemberView::userId),
+				places.stream().map(PlaceView::createdBy)).collect(Collectors.toSet()));
+	}
+
+	private static List<StateMember> toStateMembers(List<MemberView> members, Map<Long, String> nicknames) {
 		return members.stream()
 				.map(member -> new StateMember(member.id(), nicknames.get(member.userId()), member.role(), ACTIVE))
+				.toList();
+	}
+
+	private static List<StatePlace> toStatePlaces(List<PlaceView> places, Map<Long, String> nicknames) {
+		return places.stream()
+				.map(place -> new StatePlace(place.id(), place.folderId(), place.tagId(), place.name(), place.address(),
+						place.latitude().doubleValue(), place.longitude().doubleValue(), place.description(),
+						place.source(), place.publicPlaceId(), nicknames.get(place.createdBy())))
 				.toList();
 	}
 

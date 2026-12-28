@@ -10,4 +10,7 @@ public interface RoomQueryUseCase {
 	long getVersion(long roomId, long userId);
 
 	RoomDetailView getDetail(long roomId, long userId);
+
+	/** 바꾸지 않고 읽기만 하는 요청이 편집할 수 있는 사람인지 확인한다. 뷰어면 FORBIDDEN을 던진다. */
+	void requireEditor(long roomId, long userId);
 }
