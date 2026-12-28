@@ -11,6 +11,9 @@ public interface RoomRepository {
 	/** 새 회의실을 저장하고 번호가 붙은 회의실을 돌려준다. */
 	Room add(Room room);
 
+	/** 회의실을 잠근 뒤에 쓴다. 버전은 {@link #raiseVersion}으로 올린다. */
+	void update(Room room);
+
 	Optional<Room> findById(long roomId);
 
 	/** 최근에 바뀐 순서. */

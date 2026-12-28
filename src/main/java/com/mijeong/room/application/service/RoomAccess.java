@@ -3,6 +3,7 @@ package com.mijeong.room.application.service;
 import com.mijeong.global.error.BusinessException;
 import com.mijeong.global.error.ErrorCode;
 import com.mijeong.room.domain.model.RoomMember;
+import com.mijeong.room.domain.model.RoomRole;
 import com.mijeong.room.domain.repository.RoomMemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,16 @@ class RoomAccess {
 	RoomMember requireMember(long roomId, long userId) {
 		return roomMemberRepository.find(roomId, userId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	boolean isMember(long roomId, long userId) {
+		return roomMemberRepository.find(roomId, userId).isPresent();
+	}
+
+	void requireOwner(long roomId, long userId) {
+		if (requireMember(roomId, userId).role() != RoomRole.OWNER) {
+			throw new BusinessException(ErrorCode.FORBIDDEN);
+		}
 	}
 
 	void requireEditor(long roomId, long userId) {
