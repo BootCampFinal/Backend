@@ -21,6 +21,11 @@ class RoomRepositoryAdapter implements RoomRepository {
 	}
 
 	@Override
+	public void update(Room room) {
+		rooms.save(RoomJpaEntity.from(room));
+	}
+
+	@Override
 	public Optional<Room> findById(long roomId) {
 		return rooms.findById(roomId).map(RoomJpaEntity::toDomain);
 	}

@@ -9,6 +9,11 @@ public interface RoomMemberRepository {
 
 	void add(RoomMember member);
 
+	/** 전에 나갔거나 내보내진 사람이면 있던 줄을 다시 쓴다. */
+	void join(RoomMember member);
+
+	int count(long roomId);
+
 	Optional<RoomMember> find(long roomId, long userId);
 
 	/** 들어온 순서. */

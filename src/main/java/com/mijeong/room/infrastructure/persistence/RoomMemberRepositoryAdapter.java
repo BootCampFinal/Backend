@@ -21,6 +21,17 @@ class RoomMemberRepositoryAdapter implements RoomMemberRepository {
 	}
 
 	@Override
+	public void join(RoomMember member) {
+		members.findByRoomIdAndUserId(member.roomId(), member.userId())
+				.ifPresentOrElse(ended -> ended.rejoin(member), () -> add(member));
+	}
+
+	@Override
+	public int count(long roomId) {
+		return members.countByRoomIdAndStatus(roomId, ACTIVE);
+	}
+
+	@Override
 	public Optional<RoomMember> find(long roomId, long userId) {
 		return members.findByRoomIdAndUserIdAndStatus(roomId, userId, ACTIVE).map(RoomMemberJpaEntity::toDomain);
 	}

@@ -26,6 +26,7 @@ class RoomMemberJpaEntity {
 	private String role;
 	private String status;
 	private Instant joinedAt;
+	private Instant endedAt;
 
 	static RoomMemberJpaEntity from(RoomMember member) {
 		RoomMemberJpaEntity entity = new RoomMemberJpaEntity();
@@ -36,6 +37,14 @@ class RoomMemberJpaEntity {
 		entity.status = ACTIVE;
 		entity.joinedAt = member.joinedAt();
 		return entity;
+	}
+
+	/** 나갔거나 내보내진 사람이 다시 들어온다. */
+	void rejoin(RoomMember member) {
+		role = member.role().name();
+		status = ACTIVE;
+		joinedAt = member.joinedAt();
+		endedAt = null;
 	}
 
 	RoomMember toDomain() {

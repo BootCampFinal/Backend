@@ -28,6 +28,8 @@ class SecurityConfig {
 						// 오류를 보여 주는 내부 이동까지 막으면 모든 오류가 401로 바뀐다
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login").permitAll()
+						// 입장 전 확인. 회의실 이름만 알려 준다
+						.requestMatchers(HttpMethod.GET, "/api/invites/{code}").permitAll()
 						.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
 				// 화면이 XSRF-TOKEN 쿠키를 읽어 X-XSRF-TOKEN 헤더로 보낸다. 로그인하지 않은 응답에도 쿠키를 준다

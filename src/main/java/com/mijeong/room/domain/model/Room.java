@@ -1,5 +1,7 @@
 package com.mijeong.room.domain.model;
 
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.ErrorCode;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -12,6 +14,8 @@ public class Room {
 
 	private static final String KOREA = "KR";
 	private static final long FIRST_VERSION = 1;
+	/** 방장을 포함한 인원. */
+	private static final int MEMBERS_MAX = 8;
 
 	/** 저장하기 전에는 없다. */
 	private final @Nullable Long id;
@@ -31,5 +35,18 @@ public class Room {
 	public static Room restore(long id, RoomInfo info, String country, RoomRole linkRole, long version,
 			Instant createdAt, Instant updatedAt) {
 		return new Room(id, info, country, linkRole, version, createdAt, updatedAt);
+	}
+
+	/** 이미 들어온 사람의 권한은 바뀌지 않는다. */
+	public Room changeLinkRole(RoomRole linkRole) {
+		return new Room(id, info, country, linkRole, version, createdAt, updatedAt);
+	}
+
+	/** 초대 링크로 새 일행을 받는다. memberCount는 회의실 줄을 잠근 뒤에 센 지금의 인원이다. */
+	public RoomMember admit(long userId, int memberCount, Instant now) {
+		if (memberCount >= MEMBERS_MAX) {
+			throw new BusinessException(ErrorCode.ROOM_FULL);
+		}
+		return new RoomMember(null, id, userId, linkRole, now);
 	}
 }

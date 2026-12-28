@@ -21,6 +21,7 @@ class InviteJpaEntity {
 	private long roomId;
 	private String code;
 	private Instant expiresAt;
+	private Instant revokedAt;
 	private Instant createdAt;
 
 	static InviteJpaEntity from(Invite invite) {
@@ -28,7 +29,12 @@ class InviteJpaEntity {
 		entity.roomId = invite.roomId();
 		entity.code = invite.code();
 		entity.expiresAt = invite.expiresAt();
+		entity.revokedAt = invite.revokedAt();
 		entity.createdAt = invite.createdAt();
 		return entity;
+	}
+
+	Invite toDomain() {
+		return new Invite(roomId, code, expiresAt, revokedAt, createdAt);
 	}
 }
