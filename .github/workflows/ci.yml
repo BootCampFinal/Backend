@@ -1,0 +1,62 @@
+# 빈 MySQL을 띄우고 빌드와 전체 테스트를 실행한다.
+# 앱 코드가 아직 없으면 건너뛴다. src 폴더가 생긴 뒤에는 건너뛰지 않는다.
+name: ci
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: mijeong_test
+          MYSQL_ROOT_PASSWORD: ci-only
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      # CI에서만 쓰는 임시 DB 값. Spring Boot가 이 이름을 그대로 읽는다.
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/mijeong_test
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v7
+      - name: 앱 코드 확인
+        id: app
+        run: |
+          if [ ! -d src ] && [ ! -f build.gradle ] && [ ! -f build.gradle.kts ]; then
+            echo "::notice::아직 앱 코드가 없어 테스트를 건너뜁니다."
+            exit 0
+          fi
+          for f in gradlew gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties; do
+            [ -f "$f" ] || { echo "::error::$f 파일이 없습니다. Gradle Wrapper를 커밋해 주세요."; exit 1; }
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: 코드 구조 검사
+        if: steps.app.outputs.ready == 'true'
+        run: python3 .github/scripts/structure_check.py
+      - uses: gradle/actions/wrapper-validation@v6
+        if: steps.app.outputs.ready == 'true'
+      - uses: actions/setup-java@v6
+        if: steps.app.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: 빌드와 테스트
+        if: steps.app.outputs.ready == 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+          ls build/test-results/test/*.xml > /dev/null 2>&1 || { echo "::error::실행된 테스트가 없습니다."; exit 1; }

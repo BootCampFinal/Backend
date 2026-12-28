@@ -1,3 +1,37 @@
+# CLAUDE.md (Backend)
+
+미정(美定)의 서버. Spring Boot, Java 21.
+
+## 먼저 읽을 것
+
+1. `../docs/CLAUDE.md`: 세 레포 공통 규칙
+2. `../docs/README.md`의 「지금 단계」가 가리키는 마일스톤 파일
+3. 이번 작업과 관련된 `../docs/features/` 파일
+
+`../docs`가 없으면 규칙을 추측하지 말고, Docs 레포를 옆 폴더에 받아 달라고 알린다.
+
+이슈를 구현할 때는 `mijeong-issue-coder`, 버그를 고칠 때는 `mijeong-bug-fix`, PR을 리뷰할 때는 `mijeong-pr-review` 스킬을 쓴다. `../docs`와 `../frontend`는 읽기만 하고, 고칠 것이 있으면 알린다.
+
+## 코드 규칙
+
+- 폴더와 의존 방향은 `../docs/conventions.md`를 따른다. `python .github/scripts/structure_check.py`로 검사한다. Windows에서 `python`이 안 되면 `py`를 쓴다.
+- 이미 `main`에 들어간 DB 마이그레이션은 고치지 않고 새 파일을 더한다.
+- 회의실 데이터를 읽거나 바꾸는 모든 요청에서 일행인지, 권한이 맞는지 서버가 확인한다. WebSocket은 연결할 때 확인한다.
+- 회의실 내용을 바꾸는 요청은 그 회의실 줄을 잠근 뒤 처리하고 버전을 올린다. 요청에 있는 칸만 바꾼다.
+- WebSocket으로는 버전 번호와 접속자 목록만 보낸다. 저장이 커밋된 뒤에 보내고, 보내지 못해도 저장은 성공으로 끝낸다.
+- 동시 편집을 바꾸면 두 사용자가 함께 고치는 테스트를 넣는다. 규칙은 `../docs/decisions/`의 0001과 0002에 있다.
+- API 모양이 바뀌면 Frontend에서 고칠 것을 PR에 적는다.
+
+## 명령
+
+Windows PowerShell 기준이다. macOS는 `./gradlew`를 쓴다. 실행과 테스트에는 MySQL과 환경변수 `SPRING_DATASOURCE_PASSWORD`가 필요하다.
+
+- 실행: `.\gradlew.bat bootRun`
+- 테스트: `.\gradlew.bat test`
+- 빌드: `.\gradlew.bat build`
+
+---
+
 # 팀 현황 상태메시지 규칙
 
 이 규칙은 Claude Code의 `CLAUDE.md`, Codex의 `AGENTS.md`, Cursor 규칙 등
