@@ -1,0 +1,4 @@
+# 장소 자료를 넣고 끝나는 실행. 웹 서버를 켜지 않아 이미 켜 둔 서버와 포트가 겹치지 않는다
+spring:
+  main:
+    web-application-type: none

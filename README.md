@@ -15,6 +15,7 @@
 | `SPRING_DATASOURCE_USERNAME` | `root` | MySQL 사용자 |
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/mijeong?createDatabaseIfNotExist=true` | `mijeong` DB가 없으면 만든다 |
 | `SPRINGDOC_APIDOCS_ENABLED` | `false` | `true`면 API 문서를 연다. 배포한 서버에는 넣지 않는다 |
+| `TOUR_API_KEY` | 없음 | TourAPI 인증키(Decoding 키). 관광지 자료를 넣을 때만 필요하다 |
 
 ### IntelliJ
 
@@ -35,6 +36,27 @@ $env:SPRING_DATASOURCE_PASSWORD = "내 비밀번호"
 ### API 문서
 
 Frontend의 API 타입을 만들 때 쓴다. `SPRINGDOC_APIDOCS_ENABLED=true`를 넣고 서버를 켜면 http://localhost:8080/v3/api-docs 에서 OpenAPI JSON이 열린다. Controller를 더하면 저절로 나온다.
+
+### 제주 장소 자료 넣기
+
+장소 검색에 쓰는 `public_places`를 채운다. 서버를 켤 때는 넣지 않고, 아래 명령을 실행할 때만 넣고 끝난다. 받은 파일과 인증키는 커밋하지 않는다.
+
+1. **상가정보:** 공공데이터포털에서 「소상공인시장진흥공단_상가(상권)정보」를 받아 레포 밖에 압축을 풀고, 제주 CSV의 위치를 적는다.
+
+   ```powershell
+   .\gradlew.bat bootRun --args="--spring.profiles.active=import --import.source=STORE --import.file='C:\받은 곳\소상공인시장진흥공단_상가(상권)정보_제주_202609.csv'"
+   ```
+
+2. **관광지:** 환경변수 `TOUR_API_KEY`를 넣고 실행한다.
+
+   ```powershell
+   .\gradlew.bat bootRun --args="--spring.profiles.active=import --import.source=TOUR"
+   ```
+
+- 「자료를 넣었습니다」가 나오면 끝난 것이다. 2026년 9월 상가정보는 30,775곳, 관광지는 약 850곳이 들어간다.
+- 새 자료로 다시 실행하면 있던 곳은 덮어쓰고, 새 자료에 없는 곳은 영업하지 않는 곳(`is_open = 0`)으로 바꾼다. 일부만 담긴 파일을 넣으면 나머지가 모두 닫히므로 받은 파일을 줄이지 않는다.
+- 실패하면 아무것도 바뀌지 않는다. 제주가 아닌 자료가 섞여 있으면 멈춘다.
+- 넣는 업종과 태그는 `PlaceCategory`에 있다.
 
 ## 폴더
 
