@@ -43,9 +43,6 @@ jobs:
             [ -f "$f" ] || { echo "::error::$f 파일이 없습니다. Gradle Wrapper를 커밋해 주세요."; exit 1; }
           done
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - name: 코드 구조 검사
-        if: steps.app.outputs.ready == 'true'
-        run: python3 .github/scripts/structure_check.py
       - uses: gradle/actions/wrapper-validation@v6
         if: steps.app.outputs.ready == 'true'
       - uses: actions/setup-java@v6

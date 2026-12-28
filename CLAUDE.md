@@ -14,7 +14,8 @@
 
 ## 코드 규칙
 
-- 폴더와 의존 방향은 `../docs/conventions.md`를 따른다. `python .github/scripts/structure_check.py`로 검사한다. Windows에서 `python`이 안 되면 `py`를 쓴다.
+- 폴더, 네 계층, 의존 방향은 `../docs/conventions.md`를 따른다. `ArchitectureTest`가 검사한다. 실패하면 검사가 아니라 코드를 고친다.
+- Lombok은 쓰되 `@Setter`와 `@Data`는 쓰지 않는다.
 - 이미 `develop`이나 `main`에 들어간 DB 마이그레이션은 고치지 않고 새 파일을 더한다.
 - 회의실 데이터를 읽거나 바꾸는 모든 요청에서 일행인지, 권한이 맞는지 서버가 확인한다. WebSocket은 연결할 때 확인한다.
 - 회의실 내용을 바꾸는 요청은 그 회의실 줄을 잠근 뒤 처리하고 버전을 올린다. 요청에 있는 칸만 바꾼다.
@@ -28,6 +29,7 @@ Windows PowerShell 기준이다. macOS는 `./gradlew`를 쓴다. 실행과 테�
 
 - 실행: `.\gradlew.bat bootRun`
 - 테스트: `.\gradlew.bat test`
+- 구조 검사만: `.\gradlew.bat test --tests "*ArchitectureTest"` (MySQL 없이 된다)
 - 빌드: `.\gradlew.bat build`
 
 ---
