@@ -3,6 +3,8 @@ package com.mijeong.user.infrastructure.persistence;
 import com.mijeong.user.domain.model.DuplicateEmailException;
 import com.mijeong.user.domain.model.User;
 import com.mijeong.user.domain.repository.UserRepository;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -17,6 +19,11 @@ class UserRepositoryAdapter implements UserRepository {
 	@Override
 	public Optional<User> findById(long id) {
 		return users.findById(id).map(UserJpaEntity::toDomain);
+	}
+
+	@Override
+	public List<User> findAllByIds(Collection<Long> ids) {
+		return users.findAllById(ids).stream().map(UserJpaEntity::toDomain).toList();
 	}
 
 	@Override

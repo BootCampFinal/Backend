@@ -1,11 +1,15 @@
 package com.mijeong.user.domain.repository;
 
 import com.mijeong.user.domain.model.User;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository {
 
 	Optional<User> findById(long id);
+
+	List<User> findAllByIds(Collection<Long> ids);
 
 	Optional<User> findByEmail(String email);
 
