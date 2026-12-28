@@ -1,9 +1,16 @@
 package com.mijeong.trip.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 interface SpringDataFolderRepository extends JpaRepository<FolderJpaEntity, Long> {
 
 	List<FolderJpaEntity> findByRoomIdAndDeletionIdIsNullOrderById(long roomId);
+
+	@Modifying
+	@Query("UPDATE FolderJpaEntity f SET f.name = :name, f.updatedAt = :now WHERE f.id = :id")
+	void rename(long id, String name, Instant now);
 }

@@ -1,0 +1,80 @@
+package com.mijeong.trip.application.service;
+
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.ErrorCode;
+import com.mijeong.global.error.FieldError;
+import com.mijeong.trip.application.command.AddPlaceCommand;
+import com.mijeong.trip.application.port.PublicPlacePort;
+import com.mijeong.trip.application.port.PublicPlacePort.FoundPlace;
+import com.mijeong.trip.application.port.RoomPort;
+import com.mijeong.trip.application.usecase.AddedView;
+import com.mijeong.trip.application.usecase.PlaceCommandUseCase;
+import com.mijeong.trip.domain.model.Folder;
+import com.mijeong.trip.domain.model.Place;
+import com.mijeong.trip.domain.model.PlaceSource;
+import com.mijeong.trip.domain.model.Tag;
+import com.mijeong.trip.domain.model.TagCode;
+import com.mijeong.trip.domain.repository.FolderRepository;
+import com.mijeong.trip.domain.repository.PlaceRepository;
+import com.mijeong.trip.domain.repository.TagRepository;
+import java.time.Clock;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+class PlaceCommandService implements PlaceCommandUseCase {
+
+	private final PlaceRepository placeRepository;
+	private final FolderRepository folderRepository;
+	private final TagRepository tagRepository;
+	private final RoomPort roomPort;
+	private final PublicPlacePort publicPlacePort;
+	private final Clock clock;
+
+	@Override
+	public AddedView addPlace(AddPlaceCommand command) {
+		long roomId = command.roomId();
+		roomPort.lockForEdit(roomId, command.userId());
+		// 한계: 직접 찍은 핀(PIN)은 F-PLACE-02 이슈에서 만든다
+		if (!PlaceSource.PUBLIC.name().equals(command.type())) {
+			throw invalid("type", "담을 수 없는 종류입니다.");
+		}
+		if (command.publicPlaceId() == null) {
+			throw invalid("publicPlaceId", "담을 곳을 골라 주세요.");
+		}
+		FoundPlace found = publicPlacePort.get(command.publicPlaceId());
+		Folder folder = findFolder(roomId, command.folderId());
+		Tag tag = findTag(roomId, command.tagId(), found.tagCode());
+		Place place = Place.fromPublic(folder, tag, found.id(), found.name(), found.address(), found.latitude(),
+				found.longitude(), command.description(), command.userId(), clock.instant());
+		// 회의실을 잠근 뒤에 보므로 두 사람이 동시에 담아도 하나만 들어간다
+		if (!placeRepository.findAddedPublicPlaceIds(roomId, List.of(found.id())).isEmpty()) {
+			throw new BusinessException(ErrorCode.CONFLICT, "이미 담은 곳입니다.");
+		}
+		long placeId = placeRepository.add(place);
+		return new AddedView(placeId, roomPort.raiseVersion(roomId));
+	}
+
+	/** 정하지 않았으면 기본 폴더. 다른 회의실의 폴더는 없는 폴더와 같다 (X-09). */
+	private Folder findFolder(long roomId, @Nullable Long folderId) {
+		return folderRepository.findAllByRoomId(roomId).stream()
+				.filter(folder -> folderId == null ? folder.isDefault() : folderId.equals(folder.id()))
+				.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	/** 정하지 않았으면 장소 종류에 맞는 태그. */
+	private Tag findTag(long roomId, @Nullable Long tagId, TagCode placeCode) {
+		return tagRepository.findAllByRoomId(roomId).stream()
+				.filter(tag -> tagId == null ? tag.code() == placeCode : tagId.equals(tag.id()))
+				.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	private static BusinessException invalid(String field, String reason) {
+		return BusinessException.invalidInput(List.of(new FieldError(field, reason)));
+	}
+}

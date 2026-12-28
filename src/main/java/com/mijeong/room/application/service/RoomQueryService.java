@@ -56,6 +56,11 @@ class RoomQueryService implements RoomQueryUseCase {
 				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members);
 	}
 
+	@Override
+	public void requireEditor(long roomId, long userId) {
+		roomAccess.requireEditor(roomId, userId);
+	}
+
 	private Room getRoom(long roomId) {
 		return roomRepository.findById(roomId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}

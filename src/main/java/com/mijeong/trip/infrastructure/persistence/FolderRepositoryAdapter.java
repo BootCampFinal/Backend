@@ -13,8 +13,13 @@ class FolderRepositoryAdapter implements FolderRepository {
 	private final SpringDataFolderRepository folders;
 
 	@Override
-	public void add(Folder folder) {
-		folders.save(FolderJpaEntity.from(folder));
+	public long add(Folder folder) {
+		return folders.save(FolderJpaEntity.from(folder)).toDomain().id();
+	}
+
+	@Override
+	public void rename(Folder folder) {
+		folders.rename(folder.id(), folder.name(), folder.updatedAt());
 	}
 
 	@Override
