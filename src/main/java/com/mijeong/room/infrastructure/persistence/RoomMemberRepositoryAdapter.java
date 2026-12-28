@@ -1,0 +1,38 @@
+package com.mijeong.room.infrastructure.persistence;
+
+import static com.mijeong.room.infrastructure.persistence.RoomMemberJpaEntity.ACTIVE;
+
+import com.mijeong.room.domain.model.RoomMember;
+import com.mijeong.room.domain.repository.RoomMemberRepository;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+class RoomMemberRepositoryAdapter implements RoomMemberRepository {
+
+	private final SpringDataRoomMemberRepository members;
+
+	@Override
+	public void add(RoomMember member) {
+		members.save(RoomMemberJpaEntity.from(member));
+	}
+
+	@Override
+	public Optional<RoomMember> find(long roomId, long userId) {
+		return members.findByRoomIdAndUserIdAndStatus(roomId, userId, ACTIVE).map(RoomMemberJpaEntity::toDomain);
+	}
+
+	@Override
+	public List<RoomMember> findAllByRoomId(long roomId) {
+		return members.findByRoomIdAndStatusOrderById(roomId, ACTIVE).stream().map(RoomMemberJpaEntity::toDomain)
+				.toList();
+	}
+
+	@Override
+	public List<RoomMember> findAllByUserId(long userId) {
+		return members.findByUserIdAndStatus(userId, ACTIVE).stream().map(RoomMemberJpaEntity::toDomain).toList();
+	}
+}

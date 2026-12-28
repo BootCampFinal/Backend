@@ -1,0 +1,68 @@
+package com.mijeong.room.application.service;
+
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.ErrorCode;
+import com.mijeong.room.application.usecase.MyRoomsView;
+import com.mijeong.room.application.usecase.MyRoomsView.MyRoomView;
+import com.mijeong.room.application.usecase.RoomDetailView;
+import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
+import com.mijeong.room.application.usecase.RoomQueryUseCase;
+import com.mijeong.room.domain.model.Room;
+import com.mijeong.room.domain.model.RoomInfo;
+import com.mijeong.room.domain.model.RoomMember;
+import com.mijeong.room.domain.model.RoomRole;
+import com.mijeong.room.domain.repository.RoomMemberRepository;
+import com.mijeong.room.domain.repository.RoomRepository;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class RoomQueryService implements RoomQueryUseCase {
+
+	private final RoomRepository roomRepository;
+	private final RoomMemberRepository roomMemberRepository;
+	private final RoomAccess roomAccess;
+
+	@Override
+	public MyRoomsView getMyRooms(long userId) {
+		Map<Long, RoomRole> roles = roomMemberRepository.findAllByUserId(userId).stream()
+				.collect(Collectors.toMap(RoomMember::roomId, RoomMember::role));
+		return new MyRoomsView(roomRepository.findAllRecentFirst(roles.keySet()).stream()
+				.map(room -> toMyRoomView(room, roles.get(room.getId())))
+				.toList());
+	}
+
+	@Override
+	public long getVersion(long roomId, long userId) {
+		roomAccess.requireMember(roomId, userId);
+		return getRoom(roomId).getVersion();
+	}
+
+	@Override
+	public RoomDetailView getDetail(long roomId, long userId) {
+		RoomMember me = roomAccess.requireMember(roomId, userId);
+		Room room = getRoom(roomId);
+		RoomInfo info = room.getInfo();
+		List<MemberView> members = roomMemberRepository.findAllByRoomId(roomId).stream()
+				.map(member -> new MemberView(member.id(), member.userId(), member.role().name()))
+				.toList();
+		return new RoomDetailView(room.getId(), info.name(), info.description(), room.getCountry(), info.startDate(),
+				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members);
+	}
+
+	private Room getRoom(long roomId) {
+		return roomRepository.findById(roomId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	private static MyRoomView toMyRoomView(Room room, RoomRole myRole) {
+		RoomInfo info = room.getInfo();
+		return new MyRoomView(room.getId(), info.name(), info.startDate(), info.endDate(), myRole.name(),
+				room.getUpdatedAt());
+	}
+}
