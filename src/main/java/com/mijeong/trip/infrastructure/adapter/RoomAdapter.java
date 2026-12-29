@@ -19,8 +19,8 @@ class RoomAdapter implements RoomPort {
 	}
 
 	@Override
-	public void lockForEdit(long roomId, long userId) {
-		roomEditUseCase.lockForEdit(roomId, userId);
+	public int lockForEdit(long roomId, long userId) {
+		return roomEditUseCase.lockForEdit(roomId, userId);
 	}
 
 	@Override

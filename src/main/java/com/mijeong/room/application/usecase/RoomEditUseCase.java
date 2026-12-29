@@ -6,8 +6,12 @@ package com.mijeong.room.application.usecase;
  */
 public interface RoomEditUseCase {
 
-	/** 회의실 줄을 잠그고 편집할 수 있는지 확인한다. 일행이 아니면 NOT_FOUND, 뷰어면 FORBIDDEN을 던진다. */
-	void lockForEdit(long roomId, long userId);
+	/**
+	 * 회의실 줄을 잠그고 편집할 수 있는지 확인한다. 일행이 아니면 NOT_FOUND, 뷰어면 FORBIDDEN을 던진다.
+	 *
+	 * @return 잠근 뒤의 여행 일수. 날짜를 정하지 않았으면 0
+	 */
+	int lockForEdit(long roomId, long userId);
 
 	/** 버전을 1 올리고 새 버전을 돌려준다. */
 	long raiseVersion(long roomId);
