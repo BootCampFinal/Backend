@@ -12,6 +12,7 @@ public record Place(@Nullable Long id, long roomId, long folderId, long tagId, S
 		BigDecimal latitude, BigDecimal longitude, @Nullable String description, PlaceSource source,
 		@Nullable Long publicPlaceId, long createdBy, Instant createdAt, Instant updatedAt) {
 
+	private static final int NAME_MAX = 100;
 	private static final int DESCRIPTION_MAX = 500;
 
 	/** 이름, 주소, 좌표는 공공 자료의 값을 자르지 않고 그대로 쓴다 (T-28, T-66). */
@@ -21,12 +22,46 @@ public record Place(@Nullable Long id, long roomId, long folderId, long tagId, S
 				checkDescription(description), PlaceSource.PUBLIC, publicPlaceId, createdBy, now, now);
 	}
 
+	/** 직접 찍은 핀. 주소는 없고, 위치 없는 후보지는 만들지 않는다 (T-81). */
+	public static Place pin(Folder folder, Tag tag, @Nullable String name, @Nullable Double latitude,
+			@Nullable Double longitude, @Nullable String description, long createdBy, Instant now) {
+		return new Place(null, folder.roomId(), folder.id(), tag.id(), checkName(name), null,
+				checkCoordinate("latitude", latitude, 90, "위도"), checkCoordinate("longitude", longitude, 180, "경도"),
+				checkDescription(description), PlaceSource.PIN, null, createdBy, now, now);
+	}
+
+	/** 앞뒤 공백은 지운다. 이모지도 DB처럼 한 글자로 센다. */
+	private static String checkName(@Nullable String name) {
+		String text = name == null ? "" : name.strip();
+		if (text.isEmpty()) {
+			throw invalid("name", "이름을 입력해 주세요.");
+		}
+		if (text.codePointCount(0, text.length()) > NAME_MAX) {
+			throw invalid("name", "이름은 100자까지입니다.");
+		}
+		return text;
+	}
+
+	private static BigDecimal checkCoordinate(String field, @Nullable Double value, int limit, String label) {
+		if (value == null) {
+			throw invalid(field, label + "를 정해 주세요.");
+		}
+		if (!(Math.abs(value) <= limit)) {
+			throw invalid(field, label + "는 -" + limit + "부터 " + limit + "까지입니다.");
+		}
+		return BigDecimal.valueOf(value);
+	}
+
 	/** 앞뒤 공백은 지우고, 빈 설명은 없는 것으로 본다. 이모지도 DB처럼 한 글자로 센다. */
 	private static @Nullable String checkDescription(@Nullable String description) {
 		String text = description == null ? "" : description.strip();
 		if (text.codePointCount(0, text.length()) > DESCRIPTION_MAX) {
-			throw BusinessException.invalidInput(List.of(new FieldError("description", "설명은 500자까지입니다.")));
+			throw invalid("description", "설명은 500자까지입니다.");
 		}
 		return text.isEmpty() ? null : text;
+	}
+
+	private static BusinessException invalid(String field, String reason) {
+		return BusinessException.invalidInput(List.of(new FieldError(field, reason)));
 	}
 }
