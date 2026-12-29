@@ -43,4 +43,9 @@ class UserRepositoryAdapter implements UserRepository {
 			throw e;
 		}
 	}
+
+	@Override
+	public void updateNickname(User user) {
+		users.updateNickname(user.getId(), user.getNickname());
+	}
 }

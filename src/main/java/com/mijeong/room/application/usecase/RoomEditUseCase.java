@@ -15,4 +15,10 @@ public interface RoomEditUseCase {
 
 	/** 버전을 1 올리고 새 버전을 돌려준다. */
 	long raiseVersion(long roomId);
+
+	/**
+	 * 이 이용자가 참여 중인 모든 회의실의 버전을 올린다 (P-13). 회의실은 번호가 작은 것부터 잠근다. 회의실을 이미 잠근
+	 * 트랜잭션에서 부르면 순서가 깨지므로 부르지 않는다.
+	 */
+	void raiseVersionOfJoinedRooms(long userId);
 }

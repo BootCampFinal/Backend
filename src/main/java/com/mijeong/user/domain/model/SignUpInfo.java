@@ -16,11 +16,9 @@ public record SignUpInfo(String email, String password, String nickname) {
 	private static final int PASSWORD_MIN = 8;
 	/** BCrypt가 받는 최대 길이. */
 	private static final int PASSWORD_MAX_BYTES = 72;
-	private static final int NICKNAME_MIN = 2;
-	private static final int NICKNAME_MAX = 10;
 
 	public static SignUpInfo of(String email, String password, String nickname) {
-		SignUpInfo info = new SignUpInfo(normalizeEmail(email), password, nickname.strip());
+		SignUpInfo info = new SignUpInfo(normalizeEmail(email), password, Nickname.normalize(nickname));
 		List<FieldError> errors = info.findErrors();
 		if (!errors.isEmpty()) {
 			throw BusinessException.invalidInput(errors);
@@ -45,9 +43,7 @@ public record SignUpInfo(String email, String password, String nickname) {
 		} else if (password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTES) {
 			errors.add(new FieldError("password", "비밀번호가 너무 깁니다. 영문과 숫자는 72자, 한글은 24자까지입니다."));
 		}
-		if (length(nickname) < NICKNAME_MIN || length(nickname) > NICKNAME_MAX) {
-			errors.add(new FieldError("nickname", "닉네임은 2~10자입니다."));
-		}
+		errors.addAll(Nickname.findErrors(nickname));
 		return errors;
 	}
 

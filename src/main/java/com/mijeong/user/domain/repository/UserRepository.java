@@ -19,4 +19,7 @@ public interface UserRepository {
 	 * @throws com.mijeong.user.domain.model.DuplicateEmailException 그사이 같은 이메일이 먼저 저장됐을 때
 	 */
 	User add(User user);
+
+	/** 닉네임만 저장한다. */
+	void updateNickname(User user);
 }
