@@ -4,9 +4,11 @@ import com.mijeong.global.error.BusinessException;
 import com.mijeong.global.error.ErrorCode;
 import com.mijeong.global.error.FieldError;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** 회의실의 일정 전체. 날마다, 그리고 날짜 미정 칸에서도 순서가 0부터 빈틈없이 이어지게 한다. */
@@ -29,20 +31,46 @@ public class Itinerary {
 	public Change add(long placeId, @Nullable Integer dayNumber, @Nullable Long beforeItemId, long userId,
 			Instant now) {
 		checkDay(dayNumber);
-		PlanItem added = new PlanItem(null, roomId, placeId, dayNumber, 0, userId, now, now);
+		PlanItem added = new PlanItem(null, roomId, placeId, dayNumber, 0, null, null, userId, now, now);
 		return arrange(added, dayNumber, beforeItemId, now);
 	}
 
 	/** 순서와 날짜를 바꾼다. 이 회의실에 없는 항목이면 NOT_FOUND를 던진다. */
 	public Change move(long itemId, @Nullable Integer dayNumber, @Nullable Long beforeItemId, Instant now) {
 		checkDay(dayNumber);
-		PlanItem moving = items.stream().filter(item -> item.id() == itemId).findFirst()
-				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		PlanItem moving = find(itemId);
 		if (Objects.equals(beforeItemId, moving.id()) && Objects.equals(dayNumber, moving.dayNumber())) {
 			// 자기 자신 앞은 지금 자리다 (T-68)
 			return new Change(moving, List.of());
 		}
 		return arrange(moving, dayNumber, beforeItemId, now);
+	}
+
+	/**
+	 * 시작 시각과 메모를 고친다. 순서는 그대로다. 받은 것이 null이면 그 칸은 두고, 비어 있으면 비운다. 이 회의실에 없는
+	 * 항목이면 NOT_FOUND를 던진다.
+	 */
+	public PlanItem edit(long itemId, @Nullable Optional<String> startTime, @Nullable Optional<String> memo,
+			Instant now) {
+		// 틀린 값(400)을 없는 항목(404)보다 먼저 알린다 (08의 확인 순서)
+		LocalTime newStartTime = startTime == null ? null : startTime.map(PlanItem::parseStartTime).orElse(null);
+		String newMemo = memo == null ? null : memo.map(PlanItem::checkMemo).orElse(null);
+		PlanItem item = find(itemId);
+		return item.withNotes(startTime == null ? item.startTime() : newStartTime,
+				memo == null ? item.memo() : newMemo, now);
+	}
+
+	/** 항목을 빼고 그날의 남은 순서를 당긴다. 이 회의실에 없는 항목이면 NOT_FOUND를 던진다. */
+	public Change remove(long itemId, Instant now) {
+		PlanItem removed = find(itemId);
+		List<PlanItem> changed = new ArrayList<>();
+		renumber(itemsOf(removed.dayNumber(), removed), removed.dayNumber(), now, changed);
+		return new Change(removed, changed);
+	}
+
+	private PlanItem find(long itemId) {
+		return items.stream().filter(item -> item.id() == itemId).findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}
 
 	/** 앞에 놓을 항목이 그날에 없으면 맨 끝에 놓는다 (T-39, T-67). */
@@ -85,7 +113,7 @@ public class Itinerary {
 	}
 
 	/**
-	 * @param item 담거나 옮긴 항목
+	 * @param item 담거나 옮기거나 뺀 항목
 	 * @param moved 날이나 순서가 바뀐, 이미 저장된 항목
 	 */
 	public record Change(PlanItem item, List<PlanItem> moved) {

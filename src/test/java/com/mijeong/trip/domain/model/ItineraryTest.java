@@ -7,9 +7,11 @@ import com.mijeong.global.error.BusinessException;
 import com.mijeong.global.error.ErrorCode;
 import com.mijeong.trip.domain.model.Itinerary.Change;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -128,13 +130,115 @@ class ItineraryTest {
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
 	}
 
+	@Test
+	void 보낸_칸만_고치고_순서는_그대로다() {
+		long a = add(1, null);
+		long b = add(1, null);
+
+		edit(b, Optional.of("09:30"), Optional.of("일출 보기"));
+		assertNotes(b, LocalTime.of(9, 30), "일출 보기");
+		edit(b, null, Optional.of(" 해돋이\n"));
+		assertNotes(b, LocalTime.of(9, 30), " 해돋이\n");
+		edit(b, Optional.empty(), null);
+		assertNotes(b, null, " 해돋이\n");
+		edit(b, null, Optional.empty());
+		assertNotes(b, null, null);
+
+		assertDay(1, a, b);
+	}
+
+	@Test
+	void 빈칸뿐인_메모는_없는_것이다() {
+		long item = add(1, null);
+
+		for (String blank : List.of("", " ", " \n\t ")) {
+			edit(item, null, Optional.of("메모"));
+			edit(item, null, Optional.of(blank));
+			assertNotes(item, null, null);
+		}
+	}
+
+	@Test
+	void t41_메모는_500자까지고_이모지도_한_글자다() {
+		long item = add(1, null);
+
+		edit(item, null, Optional.of("😀".repeat(500)));
+		assertInvalid(() -> edit(item, null, Optional.of("가".repeat(501))));
+
+		assertNotes(item, null, "😀".repeat(500));
+	}
+
+	@Test
+	void 시각은_00_00부터_23_59까지만_된다() {
+		long item = add(1, null);
+
+		for (String wrong : List.of("24:00", "9:30", "09:60", "09:30:00", "0930", "", " 09:30", "오전 9시")) {
+			assertInvalid(() -> edit(item, Optional.of(wrong), null));
+		}
+		edit(item, Optional.of("00:00"), null);
+		assertNotes(item, LocalTime.MIDNIGHT, null);
+		edit(item, Optional.of("23:59"), null);
+		assertNotes(item, LocalTime.of(23, 59), null);
+	}
+
+	@Test
+	void 옮겨도_시각과_메모가_따라간다() {
+		long a = add(1, null);
+		long b = add(1, null);
+		edit(b, Optional.of("09:30"), Optional.of("메모"));
+
+		move(b, 2, null);
+		move(a, 2, b);
+
+		assertDay(2, a, b);
+		assertNotes(b, LocalTime.of(9, 30), "메모");
+	}
+
+	@Test
+	void 빼면_그날의_뒤_항목만_당겨지고_뺀_항목은_있던_자리를_기억한다() {
+		long a = add(1, null);
+		long b = add(1, null);
+		long c = add(1, null);
+		long other = add(2, null);
+
+		Change change = itinerary().remove(b, NOW);
+
+		assertThat(change.moved()).extracting(PlanItem::id).containsExactly(c);
+		assertThat(change.item().dayNumber()).isEqualTo(1);
+		assertThat(change.item().position()).isEqualTo(1);
+		saved.removeIf(item -> item.id() == b);
+		apply(change.moved());
+		assertDay(1, a, c);
+		assertDay(2, other);
+	}
+
+	@Test
+	void 이_회의실에_없는_항목은_고치거나_뺄_수_없고_틀린_값을_먼저_알린다() {
+		for (Runnable action : List.<Runnable>of(() -> itinerary().edit(999, null, null, NOW),
+				() -> itinerary().remove(999, NOW))) {
+			assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,
+					e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+		}
+		assertInvalid(() -> itinerary().edit(999, Optional.of("24:00"), null, NOW));
+	}
+
+	private void edit(long id, @Nullable Optional<String> startTime, @Nullable Optional<String> memo) {
+		apply(List.of(itinerary().edit(id, startTime, memo, NOW)));
+	}
+
+	private void assertNotes(long id, @Nullable LocalTime startTime, @Nullable String memo) {
+		PlanItem item = saved.stream().filter(each -> each.id() == id).findFirst().orElseThrow();
+		assertThat(item.startTime()).isEqualTo(startTime);
+		assertThat(item.memo()).isEqualTo(memo);
+	}
+
 	private long add(@Nullable Integer day, @Nullable Long before) {
 		Change change = itinerary().add(31, day, before, 7, NOW);
 		apply(change.moved());
 		long id = nextId++;
 		PlanItem item = change.item();
-		saved.add(new PlanItem(id, item.roomId(), item.placeId(), item.dayNumber(), item.position(), item.createdBy(),
-				item.createdAt(), item.updatedAt()));
+		saved.add(new PlanItem(id, item.roomId(), item.placeId(), item.dayNumber(), item.position(), item.startTime(),
+				item.memo(), item.createdBy(), item.createdAt(), item.updatedAt()));
 		return id;
 	}
 

@@ -17,4 +17,8 @@ interface SpringDataPlanItemRepository extends JpaRepository<PlanItemJpaEntity, 
 	@Modifying
 	@Query("UPDATE PlanItemJpaEntity i SET i.dayNumber = :dayNumber, i.position = :position, i.updatedAt = :now WHERE i.id = :id")
 	void updatePosition(long id, @Nullable Integer dayNumber, int position, Instant now);
+
+	@Modifying
+	@Query("UPDATE PlanItemJpaEntity i SET i.deletionId = :deletionId, i.updatedAt = :now WHERE i.id = :id")
+	void hide(long id, long deletionId, Instant now);
 }

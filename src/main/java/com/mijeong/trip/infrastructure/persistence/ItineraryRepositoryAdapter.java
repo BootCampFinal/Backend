@@ -2,6 +2,7 @@ package com.mijeong.trip.infrastructure.persistence;
 
 import com.mijeong.trip.domain.model.PlanItem;
 import com.mijeong.trip.domain.repository.ItineraryRepository;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -20,6 +21,17 @@ class ItineraryRepositoryAdapter implements ItineraryRepository {
 	@Override
 	public void updatePositions(List<PlanItem> items) {
 		items.forEach(item -> planItems.updatePosition(item.id(), item.dayNumber(), item.position(), item.updatedAt()));
+	}
+
+	@Override
+	public void updateNotes(PlanItem item) {
+		// UPDATE 문으로 쓰면 시각이 DB의 시간대 설정에 맞춰 밀리므로 엔티티를 고쳐 저장한다
+		planItems.findById(item.id()).orElseThrow().changeNotes(item);
+	}
+
+	@Override
+	public void hide(long itemId, long deletionId, Instant now) {
+		planItems.hide(itemId, deletionId, now);
 	}
 
 	@Override
