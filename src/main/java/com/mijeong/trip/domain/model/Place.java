@@ -30,6 +30,35 @@ public record Place(@Nullable Long id, long roomId, long folderId, long tagId, S
 				checkDescription(description), PlaceSource.PIN, null, createdBy, now, now);
 	}
 
+	public Place rename(String newName, Instant now) {
+		return new Place(id, roomId, folderId, tagId, checkName(newName), address, latitude, longitude, description,
+				source, publicPlaceId, createdBy, createdAt, now);
+	}
+
+	/** null이나 빈 값이면 설명을 지운다. */
+	public Place describe(@Nullable String newDescription, Instant now) {
+		return new Place(id, roomId, folderId, tagId, name, address, latitude, longitude,
+				checkDescription(newDescription), source, publicPlaceId, createdBy, createdAt, now);
+	}
+
+	/** 위도와 경도는 함께 바꾼다 (T-31). 주소는 고치는 칸이 없어 그대로 둔다. */
+	public Place moveTo(@Nullable Double newLatitude, @Nullable Double newLongitude, Instant now) {
+		return new Place(id, roomId, folderId, tagId, name, address,
+				checkCoordinate("latitude", newLatitude, 90, "위도"),
+				checkCoordinate("longitude", newLongitude, 180, "경도"), description, source, publicPlaceId, createdBy,
+				createdAt, now);
+	}
+
+	public Place putIn(Folder folder, Instant now) {
+		return new Place(id, roomId, folder.id(), tagId, name, address, latitude, longitude, description, source,
+				publicPlaceId, createdBy, createdAt, now);
+	}
+
+	public Place tag(Tag tag, Instant now) {
+		return new Place(id, roomId, folderId, tag.id(), name, address, latitude, longitude, description, source,
+				publicPlaceId, createdBy, createdAt, now);
+	}
+
 	/** 앞뒤 공백은 지운다. 이모지도 DB처럼 한 글자로 센다. */
 	private static String checkName(@Nullable String name) {
 		String text = name == null ? "" : name.strip();

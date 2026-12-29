@@ -4,6 +4,7 @@ import com.mijeong.trip.domain.model.Place;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** 조회는 지우지 않은 후보지만 돌려준다. */
@@ -11,6 +12,12 @@ public interface PlaceRepository {
 
 	/** 새 번호를 돌려준다. */
 	long add(Place place);
+
+	/** 고칠 수 있는 칸(이름, 설명, 태그, 폴더, 위치)을 저장한다. */
+	void update(Place place);
+
+	/** 다른 회의실의 후보지와 지운 후보지는 없는 것과 같다. */
+	Optional<Place> find(long roomId, long placeId);
 
 	/** 삭제 기록을 달아 숨긴다. */
 	void hide(long placeId, long deletionId, Instant now);

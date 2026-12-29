@@ -5,6 +5,7 @@ import com.mijeong.trip.domain.repository.PlaceRepository;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -18,6 +19,17 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	@Override
 	public long add(Place place) {
 		return places.save(PlaceJpaEntity.from(place)).toDomain().id();
+	}
+
+	@Override
+	public void update(Place place) {
+		places.update(place.id(), place.name(), place.description(), place.tagId(), place.folderId(),
+				place.latitude(), place.longitude(), place.updatedAt());
+	}
+
+	@Override
+	public Optional<Place> find(long roomId, long placeId) {
+		return places.findByIdAndRoomIdAndDeletionIdIsNull(placeId, roomId).map(PlaceJpaEntity::toDomain);
 	}
 
 	@Override

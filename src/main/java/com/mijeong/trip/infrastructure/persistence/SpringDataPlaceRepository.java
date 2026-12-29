@@ -1,9 +1,12 @@
 package com.mijeong.trip.infrastructure.persistence;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +14,16 @@ import org.springframework.data.jpa.repository.Query;
 interface SpringDataPlaceRepository extends JpaRepository<PlaceJpaEntity, Long> {
 
 	List<PlaceJpaEntity> findByRoomIdAndDeletionIdIsNullOrderById(long roomId);
+
+	Optional<PlaceJpaEntity> findByIdAndRoomIdAndDeletionIdIsNull(long id, long roomId);
+
+	@Modifying
+	@Query("""
+			UPDATE PlaceJpaEntity p SET p.name = :name, p.description = :description, p.tagId = :tagId,
+				p.folderId = :folderId, p.latitude = :latitude, p.longitude = :longitude, p.updatedAt = :now
+			WHERE p.id = :id""")
+	void update(long id, String name, @Nullable String description, long tagId, long folderId, BigDecimal latitude,
+			BigDecimal longitude, Instant now);
 
 	@Modifying
 	@Query("""

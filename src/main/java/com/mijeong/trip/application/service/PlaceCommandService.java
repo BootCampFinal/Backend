@@ -4,11 +4,13 @@ import com.mijeong.global.error.BusinessException;
 import com.mijeong.global.error.ErrorCode;
 import com.mijeong.global.error.FieldError;
 import com.mijeong.trip.application.command.AddPlaceCommand;
+import com.mijeong.trip.application.command.EditPlaceCommand;
 import com.mijeong.trip.application.port.PublicPlacePort;
 import com.mijeong.trip.application.port.PublicPlacePort.FoundPlace;
 import com.mijeong.trip.application.port.RoomPort;
 import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.PlaceCommandUseCase;
+import com.mijeong.trip.application.usecase.PlaceEditedView;
 import com.mijeong.trip.application.usecase.RemovedView;
 import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.model.Folder;
@@ -83,6 +85,36 @@ class PlaceCommandService implements PlaceCommandUseCase {
 			throw new BusinessException(ErrorCode.CONFLICT, "이미 담은 곳입니다.");
 		}
 		return place;
+	}
+
+	@Override
+	public PlaceEditedView editPlace(EditPlaceCommand command) {
+		long roomId = command.roomId();
+		roomPort.lockForEdit(roomId, command.userId());
+		// 잠근 뒤에 읽으므로 두 사람이 다른 칸을 함께 고쳐도 둘 다 남는다
+		Place place = placeRepository.find(roomId, command.placeId())
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		Folder folder = command.folderId() == null ? null : findFolder(roomId, command.folderId());
+		Tag tag = command.tagId() == null ? null : findTag(roomId, command.tagId(), TagCode.ETC);
+		Instant now = clock.instant();
+		if (command.name() != null) {
+			place = place.rename(command.name(), now);
+		}
+		if (command.changesDescription()) {
+			place = place.describe(command.description(), now);
+		}
+		if (command.latitude() != null || command.longitude() != null) {
+			place = place.moveTo(command.latitude(), command.longitude(), now);
+		}
+		if (folder != null) {
+			place = place.putIn(folder, now);
+		}
+		if (tag != null) {
+			place = place.tag(tag, now);
+		}
+		placeRepository.update(place);
+		// 한계: 늦게 도착한 것을 건너뛰는 규칙(ageMs)은 P0-나머지(오프라인)에서 더한다
+		return new PlaceEditedView(command.placeId(), roomPort.raiseVersion(roomId), List.of());
 	}
 
 	@Override
