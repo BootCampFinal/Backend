@@ -6,6 +6,7 @@ import com.mijeong.global.error.FieldError;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -78,6 +79,23 @@ public class Itinerary {
 		return changed;
 	}
 
+	/**
+	 * 여행 기간 밖이 된 날의 항목을 일차와 순서대로 날짜 미정 칸 끝에 붙인다 (T-14, T-58). 기간이 없으면(0일) 모든 날이
+	 * 밖이다.
+	 */
+	public Shortened shorten(Instant now) {
+		List<PlanItem> undated = itemsOf(null, null);
+		// 정렬은 같은 날 안의 순서를 그대로 둔다
+		List<PlanItem> outside = items.stream()
+				.filter(item -> item.dayNumber() != null && item.dayNumber() > tripDays)
+				.sorted(Comparator.comparing(PlanItem::dayNumber))
+				.toList();
+		undated.addAll(outside);
+		List<PlanItem> changed = new ArrayList<>();
+		renumber(undated, null, now, changed);
+		return new Shortened(outside.size(), changed);
+	}
+
 	private PlanItem find(long itemId) {
 		return items.stream().filter(item -> item.id() == itemId).findFirst()
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
@@ -102,7 +120,7 @@ public class Itinerary {
 		return new Change(target.placeAt(dayNumber, index, now), changed);
 	}
 
-	private List<PlanItem> itemsOf(@Nullable Integer dayNumber, PlanItem except) {
+	private List<PlanItem> itemsOf(@Nullable Integer dayNumber, @Nullable PlanItem except) {
 		return new ArrayList<>(items.stream()
 				.filter(item -> item != except && Objects.equals(item.dayNumber(), dayNumber)).toList());
 	}
@@ -127,5 +145,12 @@ public class Itinerary {
 	 * @param moved 날이나 순서가 바뀐, 이미 저장된 항목
 	 */
 	public record Change(PlanItem item, List<PlanItem> moved) {
+	}
+
+	/**
+	 * @param movedOutCount 날짜 미정 칸으로 옮긴 항목 수
+	 * @param moved 날이나 순서가 바뀐 항목
+	 */
+	public record Shortened(int movedOutCount, List<PlanItem> moved) {
 	}
 }

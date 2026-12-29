@@ -5,4 +5,7 @@ public interface TripPlanPort {
 
 	/** 새 회의실에 기본 폴더와 태그 5개를 넣는다 (P-01). */
 	void createDefaults(long roomId);
+
+	/** tripDays일차보다 뒤의 일정을 날짜 미정 칸 끝으로 옮기고 옮긴 수를 돌려준다. 0이면 모든 날의 일정을 옮긴다. */
+	int moveItemsAfter(long roomId, int tripDays);
 }

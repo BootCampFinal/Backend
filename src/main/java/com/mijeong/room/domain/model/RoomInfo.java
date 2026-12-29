@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /** 회의실에 사람이 적는 값. 만들어졌으면 규칙을 지킨 것이다. */
@@ -27,6 +28,22 @@ public record RoomInfo(String name, @Nullable String description, @Nullable Loca
 			throw BusinessException.invalidInput(errors);
 		}
 		return info;
+	}
+
+	/**
+	 * 보낸 칸만 바꾼다. 받은 것이 null이면 그 칸은 두고, 비어 있으면 비운다. 시작일과 종료일은 함께 보낸다.
+	 */
+	public RoomInfo change(@Nullable Optional<String> newName, @Nullable Optional<String> newDescription,
+			@Nullable Optional<LocalDate> newStartDate, @Nullable Optional<LocalDate> newEndDate) {
+		if ((newStartDate == null) != (newEndDate == null)) {
+			String missing = newStartDate == null ? "startDate" : "endDate";
+			throw BusinessException
+					.invalidInput(List.of(new FieldError(missing, "시작일과 종료일은 함께 보내 주세요.")));
+		}
+		return of(newName == null ? name : newName.orElse(""),
+				newDescription == null ? description : newDescription.orElse(null),
+				newStartDate == null ? startDate : newStartDate.orElse(null),
+				newEndDate == null ? endDate : newEndDate.orElse(null));
 	}
 
 	/** 시작일을 포함한 여행 일수. 날짜를 정하지 않았으면 0. */
