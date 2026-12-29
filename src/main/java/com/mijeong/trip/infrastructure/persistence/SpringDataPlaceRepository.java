@@ -26,14 +26,16 @@ interface SpringDataPlaceRepository extends JpaRepository<PlaceJpaEntity, Long> 
 			BigDecimal longitude, Instant now);
 
 	@Modifying
-	@Query("""
-			UPDATE PlaceJpaEntity p SET p.folderId = :toFolderId, p.updatedAt = :now
-			WHERE p.folderId = :fromFolderId AND p.deletionId IS NULL""")
-	void moveFolder(long fromFolderId, long toFolderId, Instant now);
-
-	@Modifying
 	@Query("UPDATE PlaceJpaEntity p SET p.tagId = :toTagId, p.updatedAt = :now WHERE p.tagId = :fromTagId")
 	void changeTag(long fromTagId, long toTagId, Instant now);
+
+	List<PlaceJpaEntity> findByDeletionIdOrderById(long deletionId);
+
+	@Modifying
+	@Query("""
+			UPDATE PlaceJpaEntity p SET p.deletionId = NULL, p.folderId = :folderId, p.updatedAt = :now
+			WHERE p.id = :id""")
+	void restore(long id, long folderId, Instant now);
 
 	boolean existsByIdAndRoomIdAndDeletionIdIsNull(long id, long roomId);
 

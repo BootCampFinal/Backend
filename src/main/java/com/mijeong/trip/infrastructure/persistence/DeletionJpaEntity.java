@@ -1,6 +1,7 @@
 package com.mijeong.trip.infrastructure.persistence;
 
 import com.mijeong.trip.domain.model.Deletion;
+import com.mijeong.trip.domain.model.DeletionTarget;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,7 +12,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 한계: undone_at은 되돌리기(F-SYNC-04)에서 더한다. */
 @Entity
 @Table(name = "deletions")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -26,6 +26,8 @@ class DeletionJpaEntity {
 	private String targetType;
 	private long targetId;
 	private Instant createdAt;
+	/** 되돌렸으면 그때. */
+	private Instant undoneAt;
 
 	static DeletionJpaEntity from(Deletion deletion) {
 		DeletionJpaEntity entity = new DeletionJpaEntity();
@@ -36,5 +38,9 @@ class DeletionJpaEntity {
 		entity.targetId = deletion.targetId();
 		entity.createdAt = deletion.createdAt();
 		return entity;
+	}
+
+	Deletion toDomain() {
+		return new Deletion(id, roomId, userId, DeletionTarget.valueOf(targetType), targetId, createdAt, undoneAt);
 	}
 }

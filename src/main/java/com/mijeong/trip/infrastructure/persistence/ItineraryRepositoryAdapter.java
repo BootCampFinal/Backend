@@ -40,6 +40,16 @@ class ItineraryRepositoryAdapter implements ItineraryRepository {
 	}
 
 	@Override
+	public List<PlanItem> findHidden(long deletionId) {
+		return planItems.findHidden(deletionId).stream().map(PlanItemJpaEntity::toDomain).toList();
+	}
+
+	@Override
+	public void restore(List<Long> itemIds, Instant now) {
+		planItems.restore(itemIds, now);
+	}
+
+	@Override
 	public List<PlanItem> findAllByRoomId(long roomId) {
 		return planItems.findVisible(roomId).stream().map(PlanItemJpaEntity::toDomain).toList();
 	}

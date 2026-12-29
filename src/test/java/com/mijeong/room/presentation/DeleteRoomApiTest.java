@@ -92,8 +92,8 @@ class DeleteRoomApiTest {
 		api.delete(chulsoo, url(roomId, "/places/" + deletedPlace)).data("");
 		add(placeId);
 		api.delete(chulsoo, url(roomId, "/plan-items/" + add(placeId))).data("");
-		long moved = addPin(chulsoo, roomId, "옮긴 곳");
-		api.patch(chulsoo, url(roomId, "/places/" + moved), "{\"folderId\": " + folderId + "}").data("");
+		long inFolder = addPin(chulsoo, roomId, "폴더와 함께 지운 곳");
+		api.patch(chulsoo, url(roomId, "/places/" + inFolder), "{\"folderId\": " + folderId + "}").data("");
 		api.delete(chulsoo, url(roomId, "/folders/" + folderId)).data("");
 		api.post(minsu, url(roomId, "/edit-requests"), "").data("");
 		TABLES.forEach(table -> assertThat(count(table, roomId)).as(table).isPositive());

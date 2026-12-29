@@ -5,12 +5,12 @@ import com.mijeong.trip.application.port.PublicPlacePort.FoundPlace;
 import com.mijeong.trip.application.port.PublicPlacePort.FoundPlaces;
 import com.mijeong.trip.application.port.RoomPort;
 import com.mijeong.trip.application.usecase.PlaceQueryUseCase;
+import com.mijeong.trip.application.usecase.PlaceSearch;
 import com.mijeong.trip.application.usecase.PlaceSearchView;
 import com.mijeong.trip.application.usecase.PlaceSearchView.SearchedPlaceView;
 import com.mijeong.trip.domain.repository.PlaceRepository;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +24,9 @@ class PlaceQueryService implements PlaceQueryUseCase {
 	private final PublicPlacePort publicPlacePort;
 
 	@Override
-	public PlaceSearchView search(long roomId, long userId, @Nullable String query, @Nullable Integer page) {
+	public PlaceSearchView search(long roomId, long userId, PlaceSearch search) {
 		roomPort.requireEditor(roomId, userId);
-		FoundPlaces found = publicPlacePort.search(query, page);
+		FoundPlaces found = publicPlacePort.search(search);
 		Set<Long> added = placeRepository.findAddedPublicPlaceIds(roomId,
 				found.items().stream().map(FoundPlace::id).toList());
 		return new PlaceSearchView(found.items().stream()

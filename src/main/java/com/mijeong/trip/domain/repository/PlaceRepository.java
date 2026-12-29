@@ -22,6 +22,12 @@ public interface PlaceRepository {
 	/** 삭제 기록을 달아 숨긴다. */
 	void hide(long placeId, long deletionId, Instant now);
 
+	/** 그 삭제 기록으로 숨긴 후보지. */
+	List<Place> findHidden(long deletionId);
+
+	/** 숨긴 것을 다시 보이게 하고 받은 폴더에 넣는다. */
+	void restore(long placeId, long folderId, Instant now);
+
 	/** 담은 순서. */
 	List<Place> findAllByRoomId(long roomId);
 
@@ -30,9 +36,6 @@ public interface PlaceRepository {
 
 	/** 받은 공공 자료 번호 가운데 이 회의실에 이미 담은 것. */
 	Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds);
-
-	/** 폴더에 든 후보지를 다른 폴더로 옮긴다. 지운 후보지는 그대로 둔다. */
-	void moveFolder(long fromFolderId, long toFolderId, Instant now);
 
 	/** 태그를 바꾼다. 태그를 지울 수 있도록 숨긴 후보지까지 모두 바꾼다 (T-63). */
 	void changeTag(long fromTagId, long toTagId, Instant now);

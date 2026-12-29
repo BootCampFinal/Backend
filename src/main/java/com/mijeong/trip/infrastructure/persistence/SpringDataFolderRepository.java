@@ -19,6 +19,10 @@ interface SpringDataFolderRepository extends JpaRepository<FolderJpaEntity, Long
 	void hide(long id, long deletionId, Instant now);
 
 	@Modifying
+	@Query("UPDATE FolderJpaEntity f SET f.deletionId = NULL, f.updatedAt = :now WHERE f.id = :id")
+	void restore(long id, Instant now);
+
+	@Modifying
 	@Query("DELETE FROM FolderJpaEntity f WHERE f.roomId = :roomId")
 	void deleteAllByRoomId(long roomId);
 }

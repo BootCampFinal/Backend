@@ -16,6 +16,9 @@ public interface FolderRepository {
 	/** 삭제 기록을 달아 숨긴다. */
 	void hide(long folderId, long deletionId, Instant now);
 
+	/** 숨긴 폴더를 다시 보이게 한다. */
+	void restore(long folderId, Instant now);
+
 	/** 만든 순서. 기본 폴더가 맨 앞이다. */
 	List<Folder> findAllByRoomId(long roomId);
 
