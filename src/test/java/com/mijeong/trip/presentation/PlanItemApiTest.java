@@ -229,6 +229,7 @@ class PlanItemApiTest {
 		move(Long.MAX_VALUE, 1, null).fails(404, "NOT_FOUND");
 		// 일차가 틀리면 대상을 찾기 전에 400이다
 		api.post(younghee, base, body(jisuPlaceId, 4, null)).fails(400, "INVALID_INPUT");
+		move(Long.MAX_VALUE, 4, null).fails(400, "INVALID_INPUT");
 		api.post(younghee, base, "{}").fails(400, "INVALID_INPUT");
 		assertThat(version()).isEqualTo(version);
 		assertDay(1, item);

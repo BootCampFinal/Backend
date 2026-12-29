@@ -39,6 +39,7 @@ public class RoomTestData {
 		jdbc.update("DELETE FROM public_places WHERE source_key LIKE '" + emailPrefix + "%'");
 		String users = "(SELECT id FROM users WHERE email LIKE '" + emailPrefix + "%')";
 		String rooms = "(SELECT room_id FROM room_members WHERE user_id IN " + users + ")";
+		jdbc.update("DELETE FROM change_logs WHERE room_id IN " + rooms);
 		// 후보지는 폴더를 지울 때 함께 지워진다
 		jdbc.update("DELETE FROM folders WHERE room_id IN " + rooms);
 		jdbc.update("DELETE FROM tags WHERE room_id IN " + rooms);

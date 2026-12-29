@@ -7,6 +7,8 @@ import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.FolderCommandUseCase;
 import com.mijeong.trip.application.usecase.FolderRenamedView;
 import com.mijeong.trip.application.usecase.RemovedView;
+import com.mijeong.trip.domain.event.TripContentChangedEvent;
+import com.mijeong.trip.domain.event.TripContentChangedEvent.TargetType;
 import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.model.Folder;
 import com.mijeong.trip.domain.model.Itinerary;
@@ -23,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,12 +39,16 @@ class FolderCommandService implements FolderCommandUseCase {
 	private final DeletionRepository deletionRepository;
 	private final ItineraryRepository itineraryRepository;
 	private final RoomPort roomPort;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	@Override
 	public AddedView createFolder(long roomId, long userId, @Nullable String name) {
 		roomPort.lockForEdit(roomId, userId);
-		long folderId = folderRepository.add(Folder.create(roomId, name, clock.instant()));
+		Folder folder = Folder.create(roomId, name, clock.instant());
+		long folderId = folderRepository.add(folder);
+		events.publishEvent(TripContentChangedEvent.created(roomId, userId, TargetType.FOLDER, folderId, folder.name(),
+				folder.createdAt()));
 		return new AddedView(folderId, roomPort.raiseVersion(roomId));
 	}
 
@@ -49,7 +56,10 @@ class FolderCommandService implements FolderCommandUseCase {
 	public FolderRenamedView renameFolder(long roomId, long userId, long folderId, @Nullable String name) {
 		roomPort.lockForEdit(roomId, userId);
 		Folder folder = findFolder(folderRepository.findAllByRoomId(roomId), folderId);
-		folderRepository.rename(folder.rename(name, clock.instant()));
+		Folder renamed = folder.rename(name, clock.instant());
+		folderRepository.rename(renamed);
+		events.publishEvent(TripContentChangedEvent.updated(roomId, userId, TargetType.FOLDER, folderId, renamed.name(),
+				"name", folder.name(), renamed.name(), renamed.updatedAt()));
 		// 한계: 늦게 도착한 것을 건너뛰는 규칙(ageMs)은 P0-나머지(오프라인)에서 더한다
 		return new FolderRenamedView(folderId, roomPort.raiseVersion(roomId), List.of());
 	}

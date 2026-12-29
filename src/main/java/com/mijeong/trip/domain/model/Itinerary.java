@@ -83,7 +83,7 @@ public class Itinerary {
 	/** 순서와 날짜를 바꾼다. 이 회의실에 없는 항목이면 NOT_FOUND를 던진다. */
 	public Change move(long itemId, @Nullable Integer dayNumber, @Nullable Long beforeItemId, Instant now) {
 		checkDay(dayNumber);
-		PlanItem moving = find(itemId);
+		PlanItem moving = item(itemId);
 		if (Objects.equals(beforeItemId, moving.id()) && Objects.equals(dayNumber, moving.dayNumber())) {
 			// 자기 자신 앞은 지금 자리다 (T-68)
 			return new Change(moving, List.of());
@@ -100,14 +100,14 @@ public class Itinerary {
 		// 틀린 값(400)을 없는 항목(404)보다 먼저 알린다 (08의 확인 순서)
 		LocalTime newStartTime = startTime == null ? null : startTime.map(PlanItem::parseStartTime).orElse(null);
 		String newMemo = memo == null ? null : memo.map(PlanItem::checkMemo).orElse(null);
-		PlanItem item = find(itemId);
+		PlanItem item = item(itemId);
 		return item.withNotes(startTime == null ? item.startTime() : newStartTime,
 				memo == null ? item.memo() : newMemo, now);
 	}
 
 	/** 항목을 빼고 그날의 남은 순서를 당긴다. 이 회의실에 없는 항목이면 NOT_FOUND를 던진다. */
 	public Change remove(long itemId, Instant now) {
-		PlanItem removed = find(itemId);
+		PlanItem removed = item(itemId);
 		List<PlanItem> changed = new ArrayList<>();
 		renumber(itemsOf(removed.dayNumber(), removed), removed.dayNumber(), now, changed);
 		return new Change(removed, changed);
@@ -140,7 +140,8 @@ public class Itinerary {
 		return new Shortened(outside.size(), changed);
 	}
 
-	private PlanItem find(long itemId) {
+	/** 이 회의실의 항목. 없으면 NOT_FOUND를 던진다. */
+	public PlanItem item(long itemId) {
 		return items.stream().filter(item -> item.id() == itemId).findFirst()
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}

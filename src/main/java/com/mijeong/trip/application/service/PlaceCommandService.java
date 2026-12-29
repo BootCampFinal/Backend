@@ -12,6 +12,8 @@ import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.PlaceCommandUseCase;
 import com.mijeong.trip.application.usecase.PlaceEditedView;
 import com.mijeong.trip.application.usecase.RemovedView;
+import com.mijeong.trip.domain.event.TripContentChangedEvent;
+import com.mijeong.trip.domain.event.TripContentChangedEvent.TargetType;
 import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.model.Folder;
 import com.mijeong.trip.domain.model.Itinerary;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,6 +49,7 @@ class PlaceCommandService implements PlaceCommandUseCase {
 	private final DeletionRepository deletionRepository;
 	private final RoomPort roomPort;
 	private final PublicPlacePort publicPlacePort;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	@Override
@@ -61,6 +65,8 @@ class PlaceCommandService implements PlaceCommandUseCase {
 			throw invalid("type", "담을 수 없는 종류입니다.");
 		}
 		long placeId = placeRepository.add(place);
+		events.publishEvent(TripContentChangedEvent.created(roomId, command.userId(), TargetType.PLACE, placeId,
+				place.name(), place.createdAt()));
 		return new AddedView(placeId, roomPort.raiseVersion(roomId));
 	}
 
