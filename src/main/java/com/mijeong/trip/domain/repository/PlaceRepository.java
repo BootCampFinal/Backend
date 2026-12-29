@@ -23,4 +23,7 @@ public interface PlaceRepository {
 
 	/** 받은 공공 자료 번호 가운데 이 회의실에 이미 담은 것. */
 	Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds);
+
+	/** 폴더에 든 후보지를 다른 폴더로 옮긴다. 지운 후보지는 그대로 둔다. */
+	void moveFolder(long fromFolderId, long toFolderId, Instant now);
 }

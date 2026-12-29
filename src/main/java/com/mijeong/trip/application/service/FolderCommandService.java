@@ -6,9 +6,14 @@ import com.mijeong.trip.application.port.RoomPort;
 import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.FolderCommandUseCase;
 import com.mijeong.trip.application.usecase.FolderRenamedView;
+import com.mijeong.trip.application.usecase.RemovedView;
+import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.model.Folder;
+import com.mijeong.trip.domain.repository.DeletionRepository;
 import com.mijeong.trip.domain.repository.FolderRepository;
+import com.mijeong.trip.domain.repository.PlaceRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 class FolderCommandService implements FolderCommandUseCase {
 
 	private final FolderRepository folderRepository;
+	private final PlaceRepository placeRepository;
+	private final DeletionRepository deletionRepository;
 	private final RoomPort roomPort;
 	private final Clock clock;
 
@@ -34,11 +41,33 @@ class FolderCommandService implements FolderCommandUseCase {
 	@Override
 	public FolderRenamedView renameFolder(long roomId, long userId, long folderId, @Nullable String name) {
 		roomPort.lockForEdit(roomId, userId);
-		Folder folder = folderRepository.findAllByRoomId(roomId).stream()
-				.filter(each -> each.id() == folderId)
-				.findFirst().orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		Folder folder = findFolder(folderRepository.findAllByRoomId(roomId), folderId);
 		folderRepository.rename(folder.rename(name, clock.instant()));
 		// 한계: 늦게 도착한 것을 건너뛰는 규칙(ageMs)은 P0-나머지(오프라인)에서 더한다
 		return new FolderRenamedView(folderId, roomPort.raiseVersion(roomId), List.of());
+	}
+
+	@Override
+	public RemovedView deleteFolder(long roomId, long userId, long folderId) {
+		roomPort.lockForEdit(roomId, userId);
+		// 잠근 뒤에 보므로 두 사람이 동시에 지워도 삭제 기록은 하나만 생긴다
+		List<Folder> folders = folderRepository.findAllByRoomId(roomId);
+		Folder folder = findFolder(folders, folderId);
+		if (folder.isDefault()) {
+			throw new BusinessException(ErrorCode.CONFLICT);
+		}
+		long defaultFolderId = folders.stream().filter(Folder::isDefault).findFirst().orElseThrow().id();
+		Instant now = clock.instant();
+		long undoId = deletionRepository.add(Deletion.ofFolder(roomId, userId, folderId, now));
+		deletionRepository.addMovedPlaces(undoId, folderId);
+		placeRepository.moveFolder(folderId, defaultFolderId, now);
+		folderRepository.hide(folderId, undoId, now);
+		return new RemovedView(undoId, roomPort.raiseVersion(roomId));
+	}
+
+	/** 다른 회의실의 폴더와 지운 폴더는 없는 폴더와 같다. */
+	private Folder findFolder(List<Folder> folders, long folderId) {
+		return folders.stream().filter(each -> each.id() == folderId).findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}
 }

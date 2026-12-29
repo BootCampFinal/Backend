@@ -5,5 +5,7 @@ public enum DeletionTarget {
 	/** 후보지 */
 	PLACE,
 	/** 일정 항목 */
-	PLAN_ITEM
+	PLAN_ITEM,
+	/** 폴더 */
+	FOLDER
 }

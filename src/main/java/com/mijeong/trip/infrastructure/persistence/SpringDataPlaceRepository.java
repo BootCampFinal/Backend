@@ -12,6 +12,12 @@ interface SpringDataPlaceRepository extends JpaRepository<PlaceJpaEntity, Long> 
 
 	List<PlaceJpaEntity> findByRoomIdAndDeletionIdIsNullOrderById(long roomId);
 
+	@Modifying
+	@Query("""
+			UPDATE PlaceJpaEntity p SET p.folderId = :toFolderId, p.updatedAt = :now
+			WHERE p.folderId = :fromFolderId AND p.deletionId IS NULL""")
+	void moveFolder(long fromFolderId, long toFolderId, Instant now);
+
 	boolean existsByIdAndRoomIdAndDeletionIdIsNull(long id, long roomId);
 
 	@Query("""

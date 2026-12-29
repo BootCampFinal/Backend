@@ -1,0 +1,206 @@
+package com.mijeong.trip.presentation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.mijeong.RoomTestData;
+import com.mijeong.TestApi;
+import com.mijeong.TestApi.Result;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class FolderApiTest {
+
+	@Autowired
+	MockMvc mvc;
+	@Autowired
+	JdbcTemplate jdbc;
+	@Autowired
+	JsonMapper json;
+
+	private RoomTestData data;
+	private TestApi api;
+	private long younghee;
+	private long chulsoo;
+	private long minsu;
+	private long jisu;
+	private long roomId;
+	private long jisuRoomId;
+	private long defaultFolderId;
+	private long folderId;
+
+	@BeforeEach
+	void 폴더가_있는_회의실을_만든다() throws Exception {
+		data = new RoomTestData(jdbc);
+		api = new TestApi(mvc, json);
+		younghee = data.user("영희");
+		chulsoo = data.user("철수");
+		minsu = data.user("민수");
+		jisu = data.user("지수");
+		roomId = createRoom(younghee);
+		data.join(roomId, chulsoo, "EDITOR", "ACTIVE");
+		data.join(roomId, minsu, "VIEWER", "ACTIVE");
+		jisuRoomId = createRoom(jisu);
+		defaultFolderId = state().at("/folders/0/id").asLong();
+		folderId = createFolder(younghee, roomId);
+	}
+
+	@AfterEach
+	void 만든_것을_지운다() {
+		data.clear();
+	}
+
+	@Test
+	void t35_후보지_3개가_든_폴더를_지우면_기본_폴더로_옮겨지고_일정은_그대로다() throws Exception {
+		long first = addPlace(folderId).data("/id").asLong();
+		long second = addPlace(folderId).data("/id").asLong();
+		long third = addPlace(folderId).data("/id").asLong();
+		long stays = addPlace(null).data("/id").asLong();
+		addPlanItem(first, 1);
+		addPlanItem(second, 3);
+		addPlanItem(third, null);
+		JsonNode planItems = state().at("/planItems");
+		long version = state().at("/version").asLong();
+
+		Result deleted = deleteFolder(chulsoo, folderId);
+		long undoId = deleted.data("/undoId").asLong();
+
+		JsonNode after = state();
+		assertThat(deleted.data("/version").asLong()).isEqualTo(version + 1).isEqualTo(after.at("/version").asLong());
+		assertThat(after.at("/folders").valueStream().map(folder -> folder.at("/id").asLong()))
+				.containsExactly(defaultFolderId);
+		assertThat(after.at("/places").valueStream().map(place -> place.at("/id").asLong()))
+				.containsExactly(first, second, third, stays);
+		assertThat(after.at("/places").valueStream().map(place -> place.at("/folderId").asLong()))
+				.containsOnly(defaultFolderId);
+		assertThat(after.at("/planItems")).isEqualTo(planItems);
+		assertThat(jdbc.queryForList(
+				"SELECT place_id FROM deletion_moved_places WHERE deletion_id = ? ORDER BY place_id", Long.class,
+				undoId)).containsExactly(first, second, third);
+		assertThat(jdbc.queryForMap("SELECT user_id, target_type, target_id FROM deletions WHERE id = ?", undoId))
+				.containsEntry("user_id", chulsoo).containsEntry("target_type", "FOLDER")
+				.containsEntry("target_id", folderId);
+		assertThat(jdbc.queryForObject("SELECT deletion_id FROM folders WHERE id = ?", Long.class, folderId))
+				.isEqualTo(undoId);
+	}
+
+	@Test
+	void 지운_후보지는_옮기지도_적지도_않는다() throws Exception {
+		long hidden = addPlace(folderId).data("/id").asLong();
+		api.delete(younghee, "/api/rooms/" + roomId + "/places/" + hidden).data("");
+
+		long undoId = deleteFolder(younghee, folderId).data("/undoId").asLong();
+
+		assertThat(jdbc.queryForObject("SELECT folder_id FROM places WHERE id = ?", Long.class, hidden))
+				.isEqualTo(folderId);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM deletion_moved_places WHERE deletion_id = ?",
+				Integer.class, undoId)).isZero();
+	}
+
+	@Test
+	void t36_기본_폴더를_지우면_409이고_아무것도_바뀌지_않는다() throws Exception {
+		JsonNode before = state();
+
+		deleteFolder(younghee, defaultFolderId).fails(409, "CONFLICT");
+
+		assertThat(state()).isEqualTo(before);
+		assertThat(deletionCount()).isZero();
+	}
+
+	@Test
+	void 지운_폴더에는_담을_수_없고_이름_바꾸기와_다시_지우기는_404다() throws Exception {
+		deleteFolder(younghee, folderId).data("");
+		long version = state().at("/version").asLong();
+
+		addPlace(folderId).fails(404, "NOT_FOUND");
+		api.patch(younghee, url(roomId, folderId), "{\"name\": \"맛집\"}").fails(404, "NOT_FOUND");
+		deleteFolder(younghee, folderId).fails(404, "NOT_FOUND");
+
+		assertThat(state().at("/version").asLong()).isEqualTo(version);
+		assertThat(state().at("/places").size()).isZero();
+		assertThat(deletionCount()).isEqualTo(1);
+	}
+
+	@Test
+	void 폴더_지우기는_뷰어가_403이고_남과_다른_회의실의_폴더는_404다() throws Exception {
+		long jisuFolderId = createFolder(jisu, jisuRoomId);
+		long version = state().at("/version").asLong();
+
+		deleteFolder(minsu, folderId).fails(403, "FORBIDDEN");
+		deleteFolder(jisu, folderId).fails(404, "NOT_FOUND");
+		deleteFolder(younghee, jisuFolderId).fails(404, "NOT_FOUND");
+
+		assertThat(state().at("/version").asLong()).isEqualTo(version);
+		assertThat(deletionCount()).isZero();
+	}
+
+	@Test
+	void 두_사람이_동시에_같은_폴더를_지우면_한_번만_지워진다() throws Exception {
+		addPlace(folderId).data("");
+		List<Callable<Integer>> requests = List.of(() -> deleteFolder(younghee, folderId).status(),
+				() -> deleteFolder(chulsoo, folderId).status());
+
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+			for (Future<Integer> status : pool.invokeAll(requests)) {
+				statuses.add(status.get());
+			}
+		}
+
+		assertThat(statuses).containsExactlyInAnyOrder(200, 404);
+		assertThat(deletionCount()).isEqualTo(1);
+	}
+
+	private long createRoom(long userId) throws Exception {
+		return api.post(userId, "/api/rooms",
+				"{\"name\": \"제주\", \"startDate\": \"2027-02-06\", \"endDate\": \"2027-02-08\"}").data("/id").asLong();
+	}
+
+	private long createFolder(long userId, long room) throws Exception {
+		return api.post(userId, "/api/rooms/" + room + "/folders", "{\"name\": \"카페\"}").data("/id").asLong();
+	}
+
+	private Result addPlace(Long folder) throws Exception {
+		String word = "곳" + UUID.randomUUID().toString().substring(0, 8);
+		long publicPlaceId = data.publicPlace(word, word, "제주시 1", "ETC", true);
+		return api.post(younghee, "/api/rooms/" + roomId + "/places",
+				"{\"type\": \"PUBLIC\", \"publicPlaceId\": %d, \"folderId\": %d}".formatted(publicPlaceId, folder));
+	}
+
+	private void addPlanItem(long placeId, Integer day) throws Exception {
+		api.post(younghee, "/api/rooms/" + roomId + "/plan-items",
+				"{\"placeId\": %d, \"dayNumber\": %d}".formatted(placeId, day)).data("");
+	}
+
+	private Result deleteFolder(long userId, long folder) throws Exception {
+		return api.delete(userId, url(roomId, folder));
+	}
+
+	private static String url(long room, long folder) {
+		return "/api/rooms/" + room + "/folders/" + folder;
+	}
+
+	private JsonNode state() throws Exception {
+		return api.get(younghee, "/api/rooms/" + roomId + "/state").data("");
+	}
+
+	private int deletionCount() {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM deletions WHERE room_id = ?", Integer.class, roomId);
+	}
+}

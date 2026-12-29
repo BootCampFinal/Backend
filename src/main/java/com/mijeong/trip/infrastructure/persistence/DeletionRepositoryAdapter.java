@@ -15,4 +15,9 @@ class DeletionRepositoryAdapter implements DeletionRepository {
 	public long add(Deletion deletion) {
 		return deletions.save(DeletionJpaEntity.from(deletion)).getId();
 	}
+
+	@Override
+	public void addMovedPlaces(long deletionId, long folderId) {
+		deletions.addMovedPlaces(deletionId, folderId);
+	}
 }
