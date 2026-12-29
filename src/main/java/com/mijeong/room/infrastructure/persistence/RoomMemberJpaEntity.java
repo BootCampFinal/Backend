@@ -47,6 +47,10 @@ class RoomMemberJpaEntity {
 		endedAt = null;
 	}
 
+	void changeRole(RoomMember member) {
+		role = member.role().name();
+	}
+
 	RoomMember toDomain() {
 		return new RoomMember(id, roomId, userId, RoomRole.valueOf(role), joinedAt);
 	}

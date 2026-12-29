@@ -11,8 +11,8 @@ public enum RoomRole {
 	EDITOR,
 	VIEWER;
 
-	/** 초대 링크로 들어온 사람에게 줄 권한. 방장은 줄 수 없다. */
-	public static RoomRole ofLink(@Nullable String text) {
+	/** 초대 링크나 일행에게 정해 줄 수 있는 권한. 방장은 줄 수 없다. */
+	public static RoomRole ofAssignable(@Nullable String text) {
 		for (RoomRole role : List.of(EDITOR, VIEWER)) {
 			if (role.name().equals(text)) {
 				return role;

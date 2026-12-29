@@ -1,5 +1,7 @@
 package com.mijeong.room.domain.model;
 
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.ErrorCode;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -8,5 +10,13 @@ public record RoomMember(@Nullable Long id, long roomId, long userId, RoomRole r
 
 	public static RoomMember owner(long roomId, long userId, Instant now) {
 		return new RoomMember(null, roomId, userId, RoomRole.OWNER, now);
+	}
+
+	/** 방장의 권한은 바꿀 수 없다. */
+	public RoomMember changeRole(RoomRole newRole) {
+		if (role == RoomRole.OWNER) {
+			throw new BusinessException(ErrorCode.CONFLICT, "방장의 권한은 바꿀 수 없습니다.");
+		}
+		return new RoomMember(id, roomId, userId, newRole, joinedAt);
 	}
 }

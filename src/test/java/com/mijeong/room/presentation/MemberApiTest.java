@@ -1,0 +1,361 @@
+package com.mijeong.room.presentation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import com.mijeong.RoomTestData;
+import com.mijeong.TestApi;
+import com.mijeong.TestApi.Result;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 방장 영희, 편집자 철수, 뷰어 민수와 수진이 있는 회의실. 지수는 일행이 아니다. */
+@SpringBootTest
+@AutoConfigureMockMvc
+class MemberApiTest {
+
+	private static final String ALLOW = "{\"approve\": true}";
+	private static final String REJECT = "{\"approve\": false}";
+	private static final String EDITOR = "{\"role\": \"EDITOR\"}";
+	private static final String VIEWER = "{\"role\": \"VIEWER\"}";
+
+	@Autowired
+	MockMvc mvc;
+	@Autowired
+	JdbcTemplate jdbc;
+	@Autowired
+	JsonMapper json;
+	@Autowired
+	TransactionTemplate transaction;
+
+	private TestApi api;
+	private RoomTestData data;
+	private long younghee;
+	private long cheolsu;
+	private long minsu;
+	private long sujin;
+	private long jisu;
+	private long roomId;
+
+	@BeforeEach
+	void 회의실을_만든다() throws Exception {
+		api = new TestApi(mvc, json);
+		data = new RoomTestData(jdbc);
+		younghee = data.user("영희");
+		cheolsu = data.user("철수");
+		minsu = data.user("민수");
+		sujin = data.user("수진");
+		jisu = data.user("지수");
+		roomId = createRoom(younghee);
+		data.join(roomId, cheolsu, "EDITOR", "ACTIVE");
+		data.join(roomId, minsu, "VIEWER", "ACTIVE");
+		data.join(roomId, sujin, "VIEWER", "ACTIVE");
+	}
+
+	@AfterEach
+	void 만든_것을_지운다() {
+		data.clear();
+	}
+
+	@Test
+	void 뷰어가_요청하고_방장이_허용하면_편집자가_되고_버전이_오른다() throws Exception {
+		Result requested = request(minsu);
+		long requestId = requested.data("/id").asLong();
+		assertThat(requested.data("/version").asLong()).isEqualTo(2);
+		assertThat(role(minsu)).isEqualTo("VIEWER");
+
+		Result allowed = decide(younghee, requestId, ALLOW);
+
+		assertThat(allowed.data("")).isEqualTo(json.readTree("{\"id\": %d, \"version\": 3}".formatted(requestId)));
+		assertThat(version()).isEqualTo(3);
+		assertThat(role(minsu)).isEqualTo("EDITOR");
+		assertThat(statuses(minsu)).containsExactly("APPROVED");
+		assertThat(decidedCount()).isOne();
+		assertThat(editRequests(younghee)).isEmpty();
+	}
+
+	@Test
+	void t25_기다리는_중에_또_요청하면_409이고_거절된_뒤에는_다시_요청할_수_있다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+
+		request(minsu).fails(409, "CONFLICT");
+		assertThat(version()).isEqualTo(2);
+
+		assertThat(decide(younghee, requestId, REJECT).data("/version").asLong()).isEqualTo(3);
+		assertThat(role(minsu)).isEqualTo("VIEWER");
+		assertThat(decidedCount()).isOne();
+		assertThat(request(minsu).data("/id").asLong()).isNotEqualTo(requestId);
+		assertThat(statuses(minsu)).containsExactly("REJECTED", "PENDING");
+	}
+
+	@Test
+	void t62_기다리는_뷰어를_방장이_바로_편집자로_바꾸면_요청도_허용으로_끝난다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+		request(sujin).data("/id");
+
+		Result changed = changeRole(younghee, minsu, EDITOR);
+
+		assertThat(changed.data("/id").asLong()).isEqualTo(memberId(minsu));
+		assertThat(changed.data("/version").asLong()).isEqualTo(4);
+		assertThat(version()).isEqualTo(4);
+		assertThat(role(minsu)).isEqualTo("EDITOR");
+		assertThat(statuses(minsu)).containsExactly("APPROVED");
+		assertThat(statuses(sujin)).containsExactly("PENDING");
+		assertThat(editRequests(younghee)).hasSize(1);
+		decide(younghee, requestId, REJECT).fails(409, "CONFLICT");
+		assertThat(role(minsu)).isEqualTo("EDITOR");
+	}
+
+	@Test
+	void x10_기다리는_요청은_방장에게만_보인다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+
+		List<JsonNode> seen = editRequests(younghee);
+
+		assertThat(seen).hasSize(1);
+		assertThat(seen.getFirst().propertyNames()).containsExactlyInAnyOrder("id", "memberId", "createdAt");
+		assertThat(seen.getFirst().at("/id").asLong()).isEqualTo(requestId);
+		assertThat(seen.getFirst().at("/memberId").asLong()).isEqualTo(memberId(minsu));
+		assertThat(Instant.parse(seen.getFirst().at("/createdAt").asString()))
+				.isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
+		assertThat(editRequests(cheolsu)).isEmpty();
+		assertThat(editRequests(minsu)).isEmpty();
+	}
+
+	@Test
+	void 여러_명이_동시에_요청하면_모두_먼저_온_순서로_보이고_따로_답할_수_있다() throws Exception {
+		List<Result> results = releaseTogether(() -> request(minsu), () -> request(sujin));
+
+		assertThat(results).extracting(Result::status).containsOnly(200);
+		assertThat(version()).isEqualTo(3);
+		List<JsonNode> seen = editRequests(younghee);
+		assertThat(seen).extracting(request -> request.at("/memberId").asLong())
+				.containsExactlyInAnyOrder(memberId(minsu), memberId(sujin));
+		assertThat(seen).extracting(request -> request.at("/id").asLong()).isSorted();
+
+		decide(younghee, results.getFirst().data("/id").asLong(), ALLOW).data("/version");
+		decide(younghee, results.getLast().data("/id").asLong(), REJECT).data("/version");
+		assertThat(role(minsu)).isEqualTo("EDITOR");
+		assertThat(role(sujin)).isEqualTo("VIEWER");
+	}
+
+	@Test
+	void 같은_사람이_동시에_두_번_요청해도_하나만_생긴다() throws Exception {
+		List<Result> results = releaseTogether(() -> request(minsu), () -> request(minsu));
+
+		assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 409);
+		assertThat(statuses(minsu)).containsExactly("PENDING");
+		assertThat(version()).isEqualTo(2);
+	}
+
+	@Test
+	void 허용과_거절을_동시에_눌러도_하나만_된다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+
+		List<Result> results = releaseTogether(() -> decide(younghee, requestId, ALLOW),
+				() -> decide(younghee, requestId, REJECT));
+
+		assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 409);
+		boolean allowed = results.getFirst().status() == 200;
+		assertThat(statuses(minsu)).containsExactly(allowed ? "APPROVED" : "REJECTED");
+		assertThat(role(minsu)).isEqualTo(allowed ? "EDITOR" : "VIEWER");
+		assertThat(version()).isEqualTo(3);
+	}
+
+	@Test
+	void 요청은_뷰어만_할_수_있다() throws Exception {
+		request(younghee).fails(403, "FORBIDDEN");
+		request(cheolsu).fails(403, "FORBIDDEN");
+		request(jisu).fails(404, "NOT_FOUND");
+		assertThat(version()).isOne();
+	}
+
+	@Test
+	void 방장이_아니면_답하거나_권한을_바꿀_수_없다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+
+		for (long member : List.of(cheolsu, minsu)) {
+			decide(member, requestId, ALLOW).fails(403, "FORBIDDEN");
+			changeRole(member, minsu, EDITOR).fails(403, "FORBIDDEN");
+			// 입력보다 권한을 먼저 확인한다
+			decide(member, requestId, "{}").fails(403, "FORBIDDEN");
+			changeRole(member, minsu, "{}").fails(403, "FORBIDDEN");
+		}
+		decide(jisu, requestId, ALLOW).fails(404, "NOT_FOUND");
+		changeRole(jisu, minsu, EDITOR).fails(404, "NOT_FOUND");
+
+		assertThat(role(minsu)).isEqualTo("VIEWER");
+		assertThat(statuses(minsu)).containsExactly("PENDING");
+		assertThat(version()).isEqualTo(2);
+	}
+
+	@Test
+	void 방장은_요청이_없어도_권한을_바꾸고_뷰어가_된_사람은_바로_고칠_수_없다() throws Exception {
+		assertThat(changeRole(younghee, minsu, EDITOR).data("/version").asLong()).isEqualTo(2);
+		assertThat(role(minsu)).isEqualTo("EDITOR");
+		assertThat(changeRole(younghee, cheolsu, VIEWER).data("/version").asLong()).isEqualTo(3);
+		assertThat(role(cheolsu)).isEqualTo("VIEWER");
+
+		api.post(cheolsu, "/api/rooms/" + roomId + "/folders", "{\"name\": \"맛집\"}").fails(403, "FORBIDDEN");
+	}
+
+	@Test
+	void 방장_자신의_권한은_409이고_그대로다() throws Exception {
+		changeRole(younghee, younghee, EDITOR).fails(409, "CONFLICT");
+		changeRole(younghee, younghee, VIEWER).fails(409, "CONFLICT");
+
+		assertThat(role(younghee)).isEqualTo("OWNER");
+		assertThat(version()).isOne();
+	}
+
+	@Test
+	void 지금과_같은_권한이면_버전이_그대로다() throws Exception {
+		assertThat(changeRole(younghee, cheolsu, EDITOR).data("/version").asLong()).isOne();
+		assertThat(changeRole(younghee, minsu, VIEWER).data("/version").asLong()).isOne();
+		assertThat(version()).isOne();
+	}
+
+	@Test
+	void 값이_없거나_틀리면_400이다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+
+		for (String body : List.of("{}", "{\"approve\": null}")) {
+			Result result = decide(younghee, requestId, body);
+			result.fails(400, "INVALID_INPUT");
+			assertThat(result.body().at("/error/fieldErrors/0/field").asString()).isEqualTo("approve");
+		}
+		for (String body : List.of("{}", "{\"role\": null}", "{\"role\": \"OWNER\"}", "{\"role\": \"editor\"}")) {
+			Result result = changeRole(younghee, minsu, body);
+			result.fails(400, "INVALID_INPUT");
+			assertThat(result.body().at("/error/fieldErrors/0/field").asString()).as(body).isEqualTo("role");
+		}
+		assertThat(role(minsu)).isEqualTo("VIEWER");
+		assertThat(version()).isEqualTo(2);
+	}
+
+	@Test
+	void 다른_회의실의_요청과_일행이나_나간_사람은_404다() throws Exception {
+		long otherRoom = createRoom(jisu);
+		data.join(otherRoom, minsu, "VIEWER", "ACTIVE");
+		long otherRequest = api.post(minsu, "/api/rooms/" + otherRoom + "/edit-requests", "").data("/id").asLong();
+		long otherMember = jdbc.queryForObject("SELECT id FROM room_members WHERE room_id = ? AND user_id = ?", Long.class,
+				otherRoom, minsu);
+		long left = data.user("나간 사람");
+		data.join(roomId, left, "VIEWER", "LEFT");
+
+		decide(younghee, otherRequest, ALLOW).fails(404, "NOT_FOUND");
+		changeRoleOf(younghee, otherMember, EDITOR).fails(404, "NOT_FOUND");
+		changeRole(younghee, left, EDITOR).fails(404, "NOT_FOUND");
+
+		assertThat(jdbc.queryForObject("SELECT role FROM room_members WHERE id = ?", String.class, otherMember))
+				.isEqualTo("VIEWER");
+		assertThat(role(left)).isEqualTo("VIEWER");
+		assertThat(version()).isOne();
+	}
+
+	@Test
+	void 로그인하지_않으면_401이다() throws Exception {
+		String room = "/api/rooms/" + roomId;
+		api.send(TestApi.withBody(MockMvcRequestBuilders.post(room + "/edit-requests"), "")).fails(401, "AUTH_REQUIRED");
+		api.send(TestApi.withBody(MockMvcRequestBuilders.patch(room + "/edit-requests/1"), ALLOW))
+				.fails(401, "AUTH_REQUIRED");
+		api.send(TestApi.withBody(MockMvcRequestBuilders.patch(room + "/members/1"), EDITOR))
+				.fails(401, "AUTH_REQUIRED");
+	}
+
+	private long createRoom(long owner) throws Exception {
+		return api.post(owner, "/api/rooms", "{\"name\": \"제주 2박\"}").data("/id").asLong();
+	}
+
+	private Result request(long userId) throws Exception {
+		return api.post(userId, "/api/rooms/" + roomId + "/edit-requests", "");
+	}
+
+	private Result decide(long userId, long requestId, String body) throws Exception {
+		return api.patch(userId, "/api/rooms/" + roomId + "/edit-requests/" + requestId, body);
+	}
+
+	private Result changeRole(long userId, long targetUserId, String body) throws Exception {
+		return changeRoleOf(userId, memberId(targetUserId), body);
+	}
+
+	private Result changeRoleOf(long userId, long memberId, String body) throws Exception {
+		return api.patch(userId, "/api/rooms/" + roomId + "/members/" + memberId, body);
+	}
+
+	private List<JsonNode> editRequests(long userId) throws Exception {
+		JsonNode requests = api.get(userId, "/api/rooms/" + roomId + "/state").data("/editRequests");
+		assertThat(requests.isArray()).isTrue();
+		return requests.valueStream().toList();
+	}
+
+	/** 회의실 줄을 잠가 요청이 모두 기다리게 한 뒤 함께 풀어 준다. */
+	@SafeVarargs
+	private List<Result> releaseTogether(Callable<Result>... requests) throws Exception {
+		try (ExecutorService pool = Executors.newFixedThreadPool(requests.length)) {
+			List<Future<Result>> waiting = transaction.execute(status -> {
+				jdbc.queryForList("SELECT id FROM rooms WHERE id = ? FOR UPDATE", roomId);
+				List<Future<Result>> submitted = Stream.of(requests).map(pool::submit).toList();
+				sleep(1000);
+				assertThat(submitted).noneMatch(Future::isDone);
+				return submitted;
+			});
+			List<Result> results = new ArrayList<>();
+			for (Future<Result> result : waiting) {
+				results.add(result.get());
+			}
+			return results;
+		}
+	}
+
+	private static void sleep(long millis) {
+		try {
+			Thread.sleep(millis);
+		} catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private long memberId(long userId) {
+		return jdbc.queryForObject("SELECT id FROM room_members WHERE room_id = ? AND user_id = ?", Long.class, roomId,
+				userId);
+	}
+
+	private String role(long userId) {
+		return jdbc.queryForObject("SELECT role FROM room_members WHERE room_id = ? AND user_id = ?", String.class, roomId,
+				userId);
+	}
+
+	private List<String> statuses(long userId) {
+		return jdbc.queryForList("SELECT status FROM edit_requests WHERE room_id = ? AND member_id = ? ORDER BY id",
+				String.class, roomId, memberId(userId));
+	}
+
+	private int decidedCount() {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM edit_requests WHERE room_id = ? AND decided_at IS NOT NULL",
+				Integer.class, roomId);
+	}
+
+	private long version() {
+		return jdbc.queryForObject("SELECT version FROM rooms WHERE id = ?", Long.class, roomId);
+	}
+}

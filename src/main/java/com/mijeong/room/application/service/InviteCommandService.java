@@ -38,7 +38,7 @@ class InviteCommandService implements InviteCommandUseCase {
 		roomRepository.lock(roomId);
 		roomAccess.requireOwner(roomId, command.userId());
 
-		RoomRole linkRole = RoomRole.ofLink(command.role());
+		RoomRole linkRole = RoomRole.ofAssignable(command.role());
 		Room room = getRoom(roomId);
 		if (room.getLinkRole() == linkRole) {
 			return new LinkRoleChangedView(roomId, room.getVersion());

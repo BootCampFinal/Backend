@@ -2,10 +2,12 @@ package com.mijeong.state.application.service;
 
 import com.mijeong.realtime.application.usecase.PresenceQueryUseCase;
 import com.mijeong.room.application.usecase.RoomDetailView;
+import com.mijeong.room.application.usecase.RoomDetailView.EditRequestView;
 import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateView;
+import com.mijeong.state.application.usecase.RoomStateView.StateEditRequest;
 import com.mijeong.state.application.usecase.RoomStateView.StateMember;
 import com.mijeong.state.application.usecase.RoomStateView.StatePlace;
 import com.mijeong.state.application.usecase.RoomStateView.StatePlanItem;
@@ -51,13 +53,12 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 		if (since != null && since == version) {
 			return RoomStateView.unchanged(version, onlineMemberIds);
 		}
-		// 한계: 편집 권한 요청은 그 기능의 이슈에서 채운다
 		RoomDetailView room = roomQueryUseCase.getDetail(roomId, userId);
 		TripPlanView plan = tripPlanQueryUseCase.getPlan(roomId);
 		Map<Long, String> nicknames = getNicknames(room.members(), plan);
 		return new RoomStateView(true, room.version(), onlineMemberIds, room.myMemberId(), toStateRoom(room),
-				toStateMembers(room.members(), nicknames), List.of(), plan.folders(), plan.tags(),
-				toStatePlaces(plan.places(), nicknames), toStatePlanItems(plan.planItems(), nicknames));
+				toStateMembers(room.members(), nicknames), toStateEditRequests(room.editRequests()),
+				plan.folders(), plan.tags(), toStatePlaces(plan.places(), nicknames), toStatePlanItems(plan.planItems(), nicknames));
 	}
 
 	/** 담은 사람은 나갔거나 내보내져 일행에 없을 수 있다 (T-26). */
@@ -71,6 +72,12 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 	private static List<StateMember> toStateMembers(List<MemberView> members, Map<Long, String> nicknames) {
 		return members.stream()
 				.map(member -> new StateMember(member.id(), nicknames.get(member.userId()), member.role(), ACTIVE))
+				.toList();
+	}
+
+	private static List<StateEditRequest> toStateEditRequests(List<EditRequestView> requests) {
+		return requests.stream()
+				.map(request -> new StateEditRequest(request.id(), request.memberId(), request.createdAt()))
 				.toList();
 	}
 
