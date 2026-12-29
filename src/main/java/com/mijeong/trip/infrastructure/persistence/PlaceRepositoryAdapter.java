@@ -48,6 +48,11 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	}
 
 	@Override
+	public void moveAllToFolder(long fromFolderId, long toFolderId, Instant now) {
+		places.moveAllToFolder(fromFolderId, toFolderId, now);
+	}
+
+	@Override
 	public List<Place> findAllByRoomId(long roomId) {
 		return places.findByRoomIdAndDeletionIdIsNullOrderById(roomId).stream().map(PlaceJpaEntity::toDomain).toList();
 	}

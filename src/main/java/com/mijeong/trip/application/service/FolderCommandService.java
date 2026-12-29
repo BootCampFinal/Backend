@@ -46,6 +46,10 @@ class FolderCommandService implements FolderCommandUseCase {
 	public AddedView createFolder(long roomId, long userId, @Nullable String name) {
 		roomPort.lockForEdit(roomId, userId);
 		Folder folder = Folder.create(roomId, name, clock.instant());
+		// 회의실을 잠근 뒤에 보므로 두 사람이 동시에 만들어도 하나만 들어간다
+		if (folderRepository.findByName(roomId, folder.name()).isPresent()) {
+			throw duplicatedName();
+		}
 		long folderId = folderRepository.add(folder);
 		events.publishEvent(TripContentChangedEvent.created(roomId, userId, TargetType.FOLDER, folderId, folder.name(),
 				folder.createdAt()));
@@ -57,6 +61,10 @@ class FolderCommandService implements FolderCommandUseCase {
 		roomPort.lockForEdit(roomId, userId);
 		Folder folder = findFolder(folderRepository.findAllByRoomId(roomId), folderId);
 		Folder renamed = folder.rename(name, clock.instant());
+		// 자기 이름은 그대로 저장할 수 있고 대소문자만 바꿀 수도 있다
+		if (folderRepository.findByName(roomId, renamed.name()).filter(other -> other.id() != folderId).isPresent()) {
+			throw duplicatedName();
+		}
 		folderRepository.rename(renamed);
 		events.publishEvent(TripContentChangedEvent.updated(roomId, userId, TargetType.FOLDER, folderId, renamed.name(),
 				"name", folder.name(), renamed.name(), renamed.updatedAt()));
@@ -89,6 +97,10 @@ class FolderCommandService implements FolderCommandUseCase {
 		events.publishEvent(TripContentChangedEvent.deleted(roomId, userId, TargetType.FOLDER, folderId, folder.name(),
 				now));
 		return new RemovedView(undoId, roomPort.raiseVersion(roomId));
+	}
+
+	private static BusinessException duplicatedName() {
+		return new BusinessException(ErrorCode.CONFLICT, "이미 있는 폴더입니다.");
 	}
 
 	/** 다른 회의실의 폴더와 지운 폴더는 없는 폴더와 같다. */

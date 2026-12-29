@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -72,8 +73,8 @@ class UndoCommandService implements UndoCommandUseCase {
 		String name = switch (deletion.target()) {
 			case PLACE -> placeRepository.find(roomId, targetId).orElseThrow().name();
 			case PLAN_ITEM -> placeNameOfItem(roomId, targetId);
-			case FOLDER -> folderRepository.findAllByRoomId(roomId).stream().filter(folder -> folder.id() == targetId)
-					.findFirst().orElseThrow().name();
+			// 합쳤으면 지운 폴더는 숨은 채라 숨긴 것까지 본다
+			case FOLDER -> folderRepository.findIncludingHidden(roomId, targetId).orElseThrow().name();
 		};
 		events.publishEvent(TripContentChangedEvent.undone(roomId, deletion.userId(), type, targetId, name, now));
 	}
@@ -106,9 +107,17 @@ class UndoCommandService implements UndoCommandUseCase {
 		restoreItems(roomId, tripDays, hidden, Set.of(), now);
 	}
 
-	/** 함께 지운 후보지와 일정 항목도 되돌린다. 그사이 같은 곳을 다시 담은 후보지는 뺀다 (T-89, T-90). */
+	/**
+	 * 함께 지운 후보지와 일정 항목도 되돌린다. 그사이 같은 곳을 다시 담은 후보지는 뺀다 (T-89, T-90). 같은 이름의 폴더가
+	 * 생겼으면 되살리지 않고 그 폴더에 합친다. 윈도우 파일 탐색기의 폴더 합치기에서 따왔다.
+	 */
 	private void restoreFolder(long roomId, int tripDays, long folderId, long undoId, Instant now) {
-		folderRepository.restore(folderId, now);
+		String name = folderRepository.findIncludingHidden(roomId, folderId).orElseThrow().name();
+		Optional<Folder> sameName = folderRepository.findByName(roomId, name);
+		long targetId = sameName.map(Folder::id).orElse(folderId);
+		if (sameName.isEmpty()) {
+			folderRepository.restore(folderId, now);
+		}
 		List<Place> hidden = placeRepository.findHidden(undoId);
 		Set<Long> addedAgain = placeRepository.findAddedPublicPlaceIds(roomId,
 				hidden.stream().map(Place::publicPlaceId).filter(Objects::nonNull).toList());
@@ -117,8 +126,12 @@ class UndoCommandService implements UndoCommandUseCase {
 			if (place.publicPlaceId() != null && addedAgain.contains(place.publicPlaceId())) {
 				skipped.add(place.id());
 			} else {
-				placeRepository.restore(place.id(), folderId, now);
+				placeRepository.restore(place.id(), targetId, now);
 			}
+		}
+		if (sameName.isPresent()) {
+			// 빼고 되돌린 것과 따로 지운 후보지도 나중에 되돌리면 합친 폴더로 가게 한다
+			placeRepository.moveAllToFolder(folderId, targetId, now);
 		}
 		restoreItems(roomId, tripDays, itineraryRepository.findHidden(undoId), skipped, now);
 	}

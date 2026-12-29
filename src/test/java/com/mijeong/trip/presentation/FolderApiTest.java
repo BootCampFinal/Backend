@@ -184,6 +184,73 @@ class FolderApiTest {
 		assertThat(deletionCount()).isEqualTo(1);
 	}
 
+	@Test
+	void 같은_이름의_폴더는_만들거나_바꿀_수_없고_지운_이름과_다른_회의실의_이름은_쓸_수_있다() throws Exception {
+		long food = create("Food").data("/id").asLong();
+		long version = state().at("/version").asLong();
+
+		create(" 카페 ").fails(409, "CONFLICT");
+		create("food").fails(409, "CONFLICT");
+		create("기본").fails(409, "CONFLICT");
+		rename(food, "카페").fails(409, "CONFLICT");
+
+		assertThat(state().at("/version").asLong()).isEqualTo(version);
+		rename(food, "food").data("/version");
+		createFolder(jisu, jisuRoomId);
+		deleteFolder(younghee, folderId).data("");
+		rename(food, "카페").data("/version");
+	}
+
+	@Test
+	void 두_사람이_동시에_같은_이름을_만들면_하나만_만들어진다() throws Exception {
+		List<Callable<Integer>> requests = List.of(() -> create("맛집").status(),
+				() -> api.post(chulsoo, "/api/rooms/" + roomId + "/folders", "{\"name\": \"맛집\"}").status());
+
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+			for (Future<Integer> status : pool.invokeAll(requests)) {
+				statuses.add(status.get());
+			}
+		}
+
+		assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+	}
+
+	@Test
+	void 지운_폴더를_되돌릴_때_같은_이름이_있으면_그_폴더에_합친다() throws Exception {
+		long alone = addPlace(folderId).data("/id").asLong();
+		long together = addPlace(folderId).data("/id").asLong();
+		addPlanItem(together, 1);
+		long placeUndoId = api.delete(younghee, "/api/rooms/" + roomId + "/places/" + alone).data("/undoId").asLong();
+		long folderUndoId = deleteFolder(younghee, folderId).data("/undoId").asLong();
+		long newFolderId = createFolder(chulsoo, roomId);
+
+		undo(folderUndoId);
+		undo(placeUndoId); // 폴더보다 먼저 따로 지운 것도 합친 폴더로 간다
+
+		JsonNode after = state();
+		assertThat(after.at("/folders").valueStream().map(folder -> folder.at("/id").asLong()))
+				.containsExactly(defaultFolderId, newFolderId);
+		assertThat(after.at("/places").valueStream().map(place -> place.at("/folderId").asLong()))
+				.containsExactly(newFolderId, newFolderId);
+		assertThat(after.at("/planItems").valueStream().map(item -> item.at("/placeId").asLong()))
+				.containsExactly(together);
+		assertThat(api.get(younghee, "/api/rooms/" + roomId + "/changes").data("/items/1/action").asString())
+				.isEqualTo("UNDO");
+	}
+
+	private Result create(String name) throws Exception {
+		return api.post(younghee, "/api/rooms/" + roomId + "/folders", "{\"name\": \"" + name + "\"}");
+	}
+
+	private Result rename(long folder, String name) throws Exception {
+		return api.patch(younghee, url(roomId, folder), "{\"name\": \"" + name + "\"}");
+	}
+
+	private void undo(long undoId) throws Exception {
+		api.post(younghee, "/api/rooms/" + roomId + "/undos/" + undoId, "").data("/version");
+	}
+
 	private long createRoom(long userId) throws Exception {
 		return api.post(userId, "/api/rooms",
 				"{\"name\": \"제주\", \"startDate\": \"2027-02-06\", \"endDate\": \"2027-02-08\"}").data("/id").asLong();

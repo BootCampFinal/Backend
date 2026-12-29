@@ -152,7 +152,6 @@ class PlaceCommandService implements PlaceCommandUseCase {
 		publishEdit(userId, after, "description", before.description(), after.description(), now);
 		publishEdit(userId, after, "location", location(before), location(after), now);
 		// 번호가 아니라 그때의 이름을 적는다
-		// 한계: 폴더 이름은 겹칠 수 있어, 이름이 같은 다른 폴더로 옮기면 적히지 않는다. 겹침을 막거나 값에 번호를 더할 때 바꾼다
 		publishEdit(userId, after, "folderId", findFolder(after.roomId(), before.folderId()).name(),
 				findFolder(after.roomId(), after.folderId()).name(), now);
 		publishEdit(userId, after, "tagId", findTag(after.roomId(), before.tagId(), TagCode.ETC).name(),
