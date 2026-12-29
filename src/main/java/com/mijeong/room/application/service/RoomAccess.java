@@ -31,6 +31,14 @@ class RoomAccess {
 		}
 	}
 
+	RoomMember requireViewer(long roomId, long userId) {
+		RoomMember member = requireMember(roomId, userId);
+		if (member.role() != RoomRole.VIEWER) {
+			throw new BusinessException(ErrorCode.FORBIDDEN);
+		}
+		return member;
+	}
+
 	void requireEditor(long roomId, long userId) {
 		if (!requireMember(roomId, userId).role().canEdit()) {
 			throw new BusinessException(ErrorCode.FORBIDDEN);

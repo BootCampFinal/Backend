@@ -16,6 +16,12 @@ public interface RoomMemberRepository {
 
 	Optional<RoomMember> find(long roomId, long userId);
 
+	/** 다른 회의실의 일행은 없는 것과 같다. */
+	Optional<RoomMember> findById(long roomId, long memberId);
+
+	/** 권한만 저장한다. */
+	void updateRole(RoomMember member);
+
 	/** 들어온 순서. */
 	List<RoomMember> findAllByRoomId(long roomId);
 

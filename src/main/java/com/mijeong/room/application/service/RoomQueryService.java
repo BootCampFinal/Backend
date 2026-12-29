@@ -5,12 +5,14 @@ import com.mijeong.global.error.ErrorCode;
 import com.mijeong.room.application.usecase.MyRoomsView;
 import com.mijeong.room.application.usecase.MyRoomsView.MyRoomView;
 import com.mijeong.room.application.usecase.RoomDetailView;
+import com.mijeong.room.application.usecase.RoomDetailView.EditRequestView;
 import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
 import com.mijeong.room.domain.model.Room;
 import com.mijeong.room.domain.model.RoomInfo;
 import com.mijeong.room.domain.model.RoomMember;
 import com.mijeong.room.domain.model.RoomRole;
+import com.mijeong.room.domain.repository.EditRequestRepository;
 import com.mijeong.room.domain.repository.RoomMemberRepository;
 import com.mijeong.room.domain.repository.RoomRepository;
 import java.util.List;
@@ -27,6 +29,7 @@ class RoomQueryService implements RoomQueryUseCase {
 
 	private final RoomRepository roomRepository;
 	private final RoomMemberRepository roomMemberRepository;
+	private final EditRequestRepository editRequestRepository;
 	private final RoomAccess roomAccess;
 
 	@Override
@@ -58,7 +61,16 @@ class RoomQueryService implements RoomQueryUseCase {
 				.map(member -> new MemberView(member.id(), member.userId(), member.role().name()))
 				.toList();
 		return new RoomDetailView(room.getId(), info.name(), info.description(), room.getCountry(), info.startDate(),
-				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members);
+				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members, findEditRequests(me));
+	}
+
+	private List<EditRequestView> findEditRequests(RoomMember me) {
+		if (me.role() != RoomRole.OWNER) {
+			return List.of();
+		}
+		return editRequestRepository.findAllPending(me.roomId()).stream()
+				.map(request -> new EditRequestView(request.id(), request.memberId(), request.createdAt()))
+				.toList();
 	}
 
 	@Override
