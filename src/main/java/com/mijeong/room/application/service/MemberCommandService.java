@@ -111,6 +111,17 @@ class MemberCommandService implements MemberCommandUseCase {
 		return new MemberRemovedView(memberId, roomEditUseCase.raiseVersion(roomId));
 	}
 
+	@Override
+	public void leave(long roomId, long userId) {
+		roomRepository.lock(roomId);
+		RoomMember member = roomAccess.requireMember(roomId, userId);
+		member.requireLeavable();
+		Instant now = clock.instant();
+		roomMemberRepository.leave(member, now);
+		finishLeaving(roomId, member.id(), now);
+		roomEditUseCase.raiseVersion(roomId);
+	}
+
 	/** 기다리던 요청을 취소하고 (P-07) 떠났다고 알린다. 떠난 사람에게 새 버전이 가지 않게 버전을 올리기 전에 부른다. */
 	private void finishLeaving(long roomId, long memberId, Instant now) {
 		editRequestRepository.findPending(roomId, memberId)

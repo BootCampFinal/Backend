@@ -16,4 +16,7 @@ public interface MemberCommandUseCase {
 
 	/** 내보내기 (API-20). 초대 링크도 새것으로 바뀐다. 방장 자신이면 CONFLICT, 이미 없는 일행이면 NOT_FOUND를 던진다. */
 	MemberRemovedView remove(long roomId, long userId, long memberId);
+
+	/** 스스로 나가기 (API-21). 초대 링크는 그대로 둔다. 방장이면 CONFLICT를 던진다. */
+	void leave(long roomId, long userId);
 }

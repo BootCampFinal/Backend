@@ -245,6 +245,24 @@ class RoomSocketTest {
 	}
 
 	@Test
+	void x16_스스로_나가면_그_사람의_창만_모두_끊기고_다시_연결하면_404다() throws Exception {
+		Screen owner = open(younghee, roomId);
+		Screen first = open(chulsoo, roomId);
+		Screen second = open(chulsoo, roomId);
+		owner.waitsFor(1, younghee, chulsoo);
+		second.waitsFor(1, younghee, chulsoo);
+
+		api.delete(chulsoo, "/api/rooms/" + roomId + "/members/me").data("");
+
+		assertThat(first.closed.get(1, SECONDS)).isEqualTo(1008);
+		assertThat(second.closed.get(1, SECONDS)).isEqualTo(1008);
+		owner.waitsFor(2, younghee);
+		second.hearsNothing();
+		assertThat(owner.closed).isNotDone();
+		assertRefused(chulsoo, roomId, FRONTEND, 404, "NOT_FOUND");
+	}
+
+	@Test
 	void x16_연결하는_도중에_내보내도_연결이_남지_않는다() throws Exception {
 		Screen owner = open(younghee, roomId);
 		owner.waitsFor(1, younghee);
