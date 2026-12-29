@@ -44,4 +44,9 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	public void moveFolder(long fromFolderId, long toFolderId, Instant now) {
 		places.moveFolder(fromFolderId, toFolderId, now);
 	}
+
+	@Override
+	public void changeTag(long fromTagId, long toTagId, Instant now) {
+		places.changeTag(fromTagId, toTagId, now);
+	}
 }

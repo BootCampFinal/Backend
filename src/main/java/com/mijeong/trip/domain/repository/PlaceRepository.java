@@ -26,4 +26,7 @@ public interface PlaceRepository {
 
 	/** 폴더에 든 후보지를 다른 폴더로 옮긴다. 지운 후보지는 그대로 둔다. */
 	void moveFolder(long fromFolderId, long toFolderId, Instant now);
+
+	/** 태그를 바꾼다. 태그를 지울 수 있도록 숨긴 후보지까지 모두 바꾼다 (T-63). */
+	void changeTag(long fromTagId, long toTagId, Instant now);
 }

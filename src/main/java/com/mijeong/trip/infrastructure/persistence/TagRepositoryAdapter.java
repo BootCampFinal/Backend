@@ -18,6 +18,21 @@ class TagRepositoryAdapter implements TagRepository {
 	}
 
 	@Override
+	public long add(Tag tag) {
+		return tags.save(TagJpaEntity.from(tag)).toDomain().id();
+	}
+
+	@Override
+	public boolean existsByName(long roomId, String name) {
+		return tags.existsByRoomIdAndName(roomId, name);
+	}
+
+	@Override
+	public void delete(long tagId) {
+		tags.deleteById(tagId);
+	}
+
+	@Override
 	public List<Tag> findAllByRoomId(long roomId) {
 		return tags.findByRoomIdOrderById(roomId).stream().map(TagJpaEntity::toDomain).toList();
 	}
