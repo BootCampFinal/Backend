@@ -10,18 +10,23 @@ public class RoomPresence {
 
 	private final Map<String, Long> memberIds = new HashMap<>();
 	private long version;
+	private List<Long> announcedMemberIds = List.of();
 
-	/** @return 접속한 사람이 늘었으면 true. 이미 접속한 사람이 창을 하나 더 열면 false다 */
-	public boolean enter(String connectionId, long memberId) {
-		boolean joined = !memberIds.containsValue(memberId);
+	public void enter(String connectionId, long memberId) {
 		memberIds.put(connectionId, memberId);
-		return joined;
 	}
 
-	/** @return 접속한 사람이 줄었으면 true. 그 사람의 다른 창이 남아 있으면 false다 (T-80) */
-	public boolean leave(String connectionId) {
-		Long memberId = memberIds.remove(connectionId);
-		return memberId != null && !memberIds.containsValue(memberId);
+	public void leave(String connectionId) {
+		memberIds.remove(connectionId);
+	}
+
+	/** 모두에게 마지막으로 알린 뒤 접속한 사람이 바뀌었는가. 같은 사람의 창만 늘거나 줄면 바뀐 것이 아니다 (T-80). */
+	public boolean hasUnannouncedChange() {
+		return !onlineMemberIds().equals(announcedMemberIds);
+	}
+
+	public void markAnnounced() {
+		announcedMemberIds = onlineMemberIds();
 	}
 
 	/** 커밋된 차례와 알려지는 차례가 다를 수 있어, 버전은 거꾸로 가지 않는다. */

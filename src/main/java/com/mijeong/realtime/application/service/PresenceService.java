@@ -7,7 +7,6 @@ import com.mijeong.realtime.application.port.SignalPort;
 import com.mijeong.realtime.application.usecase.PresenceCommandUseCase;
 import com.mijeong.realtime.application.usecase.PresenceQueryUseCase;
 import com.mijeong.realtime.domain.model.RoomPresence;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,24 +36,28 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 	@Override
 	public void enter(EnterRoomCommand command) {
 		long roomId = command.roomId();
-		boolean joined = register(command);
+		register(command);
 		// 목록에 넣은 다음에 읽어야 그사이의 변경을 놓치지 않는다 (T-79)
 		long version = roomPort.getVersion(roomId, command.userId());
-		greet(command, version, joined);
+		greet(command, version);
 	}
 
-	private synchronized boolean register(EnterRoomCommand command) {
-		return rooms.computeIfAbsent(command.roomId(), id -> new RoomPresence())
+	private synchronized void register(EnterRoomCommand command) {
+		rooms.computeIfAbsent(command.roomId(), id -> new RoomPresence())
 				.enter(command.connectionId(), command.memberId());
 	}
 
-	private synchronized void greet(EnterRoomCommand command, long version, boolean joined) {
+	private synchronized void greet(EnterRoomCommand command, long version) {
 		RoomPresence room = rooms.get(command.roomId());
 		if (room == null) {
 			return;
 		}
 		room.raiseVersion(version);
-		signal(room, joined ? room.connectionIds() : List.of(command.connectionId()));
+		if (room.hasUnannouncedChange()) {
+			announce(room);
+		} else {
+			signalPort.send(List.of(command.connectionId()), toSignal(room));
+		}
 	}
 
 	@Override
@@ -63,11 +66,11 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 		if (room == null) {
 			return;
 		}
-		boolean left = room.leave(connectionId);
+		room.leave(connectionId);
 		if (room.connectionIds().isEmpty()) {
 			rooms.remove(roomId);
-		} else if (left) {
-			signal(room, room.connectionIds());
+		} else if (room.hasUnannouncedChange()) {
+			announce(room);
 		}
 	}
 
@@ -76,7 +79,7 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 		RoomPresence room = rooms.get(roomId);
 		if (room != null) {
 			room.raiseVersion(version);
-			signal(room, room.connectionIds());
+			announce(room);
 		}
 	}
 
@@ -86,7 +89,13 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 		return room == null ? List.of() : room.onlineMemberIds();
 	}
 
-	private void signal(RoomPresence room, Collection<String> connectionIds) {
-		signalPort.send(connectionIds, new RoomSignal(room.version(), room.onlineMemberIds()));
+	/** 회의실의 모든 연결에 알린다. */
+	private void announce(RoomPresence room) {
+		signalPort.send(room.connectionIds(), toSignal(room));
+		room.markAnnounced();
+	}
+
+	private static RoomSignal toSignal(RoomPresence room) {
+		return new RoomSignal(room.version(), room.onlineMemberIds());
 	}
 }

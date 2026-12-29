@@ -194,6 +194,21 @@ class RoomSocketTest {
 	}
 
 	@Test
+	void 두_창_중_먼저_연_창이_실패해도_접속한_것을_다른_사람에게_알린다() throws Exception {
+		Screen chulsooScreen = open(chulsoo, roomId);
+		chulsooScreen.waitsFor(1, chulsoo);
+		// 첫 창이 버전을 읽는 사이 둘째 창이 연결되고, 첫 창은 DB 오류로 실패한다
+		doAnswer(call -> {
+			open(younghee, roomId).waitsFor(1, younghee, chulsoo);
+			throw new IllegalStateException("DB 오류");
+		}).doCallRealMethod().when(roomPort).getVersion(anyLong(), anyLong());
+
+		open(younghee, roomId);
+
+		chulsooScreen.waitsFor(1, younghee, chulsoo);
+	}
+
+	@Test
 	void t43_바뀐_것이_없어도_상태_조회에_접속자가_있다() throws Exception {
 		open(chulsoo, roomId).waitsFor(1, chulsoo);
 
