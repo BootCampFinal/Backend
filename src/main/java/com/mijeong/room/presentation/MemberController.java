@@ -51,4 +51,11 @@ class MemberController {
 			@PathVariable long memberId) {
 		return ApiResponse.ok(memberCommandUseCase.remove(roomId, userId, memberId));
 	}
+
+	/** API-21 */
+	@DeleteMapping("/members/me")
+	ApiResponse<Void> leave(@AuthenticationPrincipal Long userId, @PathVariable long roomId) {
+		memberCommandUseCase.leave(roomId, userId);
+		return ApiResponse.ok();
+	}
 }

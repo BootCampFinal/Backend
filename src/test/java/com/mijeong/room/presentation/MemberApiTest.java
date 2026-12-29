@@ -367,6 +367,78 @@ class MemberApiTest {
 	}
 
 	@Test
+	void t26_t70_편집자가_나가면_일행에서_빠지고_담은_일정과_닉네임은_남는다() throws Exception {
+		long placeId = addPlace(cheolsu);
+		api.post(cheolsu, "/api/rooms/" + roomId + "/plan-items", "{\"placeId\": %d}".formatted(placeId)).data("");
+		String code = inviteCode();
+		JsonNode before = api.get(younghee, "/api/rooms/" + roomId + "/state").data("");
+
+		assertThat(leave(cheolsu).data("").isNull()).isTrue();
+
+		assertThat(jdbc.queryForMap("SELECT status, ended_at IS NOT NULL AS ended FROM room_members WHERE id = ?",
+				memberId(cheolsu))).containsEntry("status", "LEFT").containsEntry("ended", 1L);
+		JsonNode after = api.get(younghee, "/api/rooms/" + roomId + "/state").data("");
+		assertThat(after.at("/version").asLong()).isEqualTo(before.at("/version").asLong() + 1);
+		assertThat(after.at("/members").valueStream().map(member -> member.at("/id").asLong()))
+				.containsExactly(memberId(younghee), memberId(minsu), memberId(sujin));
+		assertThat(after.at("/places")).isEqualTo(before.at("/places"));
+		assertThat(after.at("/planItems")).isEqualTo(before.at("/planItems"));
+		assertThat(after.at("/places/0/createdByNickname").asString()).isEqualTo("철수");
+		assertThat(after.at("/planItems/0/createdByNickname").asString()).isEqualTo("철수");
+		assertThat(inviteCode()).isEqualTo(code);
+
+		assertThat(api.get(cheolsu, "/api/rooms").data("/items")).isEmpty();
+		api.get(cheolsu, "/api/rooms/" + roomId + "/state").fails(404, "NOT_FOUND");
+		leave(cheolsu).fails(404, "NOT_FOUND");
+	}
+
+	@Test
+	void t27_방장이_나가려_하면_409와_안내가_오고_아무것도_안_바뀐다() throws Exception {
+		Result result = leave(younghee);
+
+		result.fails(409, "CONFLICT");
+		assertThat(result.body().at("/error/message").asString()).isEqualTo("방장은 나갈 수 없습니다. 회의실 삭제만 할 수 있습니다.");
+		assertThat(version()).isOne();
+		assertThat(api.get(younghee, "/api/rooms/" + roomId + "/state").data("/members")).hasSize(4);
+	}
+
+	@Test
+	void t61_기다리던_뷰어가_나갔다가_다시_들어와_요청하면_방장에게_새_요청_하나만_보인다() throws Exception {
+		long oldRequest = request(minsu).data("/id").asLong();
+		String code = inviteCode();
+
+		leave(minsu).data("");
+
+		assertThat(statuses(minsu)).containsExactly("CANCELED");
+		assertThat(decidedCount()).isOne();
+		assertThat(editRequests(younghee)).isEmpty();
+		decide(younghee, oldRequest, ALLOW).fails(409, "CONFLICT");
+
+		join(minsu, code).data("");
+		long newRequest = request(minsu).data("/id").asLong();
+		assertThat(statuses(minsu)).containsExactly("CANCELED", "PENDING");
+		assertThat(editRequests(younghee)).extracting(each -> each.at("/id").asLong()).containsExactly(newRequest);
+	}
+
+	@Test
+	void 일행이_아니면_나갈_수_없고_404다() throws Exception {
+		leave(jisu).fails(404, "NOT_FOUND");
+
+		assertThat(version()).isOne();
+	}
+
+	@Test
+	void 동시에_두_번_나가거나_나가는_순간_내보내도_한_번만_처리된다() throws Exception {
+		assertThat(releaseTogether(() -> leave(minsu), () -> leave(minsu))).extracting(Result::status)
+				.containsExactlyInAnyOrder(200, 404);
+		assertThat(version()).isEqualTo(2);
+
+		assertThat(releaseTogether(() -> leave(sujin), () -> remove(younghee, sujin))).extracting(Result::status)
+				.containsExactlyInAnyOrder(200, 404);
+		assertThat(version()).isEqualTo(3);
+	}
+
+	@Test
 	void 로그인하지_않으면_401이다() throws Exception {
 		String room = "/api/rooms/" + roomId;
 		api.send(TestApi.withBody(MockMvcRequestBuilders.post(room + "/edit-requests"), "")).fails(401, "AUTH_REQUIRED");
@@ -375,6 +447,7 @@ class MemberApiTest {
 		api.send(TestApi.withBody(MockMvcRequestBuilders.patch(room + "/members/1"), EDITOR))
 				.fails(401, "AUTH_REQUIRED");
 		api.send(TestApi.withBody(MockMvcRequestBuilders.delete(room + "/members/1"), "")).fails(401, "AUTH_REQUIRED");
+		api.send(TestApi.withBody(MockMvcRequestBuilders.delete(room + "/members/me"), "")).fails(401, "AUTH_REQUIRED");
 	}
 
 	private long createRoom(long owner) throws Exception {
@@ -399,6 +472,10 @@ class MemberApiTest {
 
 	private Result remove(long userId, long targetUserId) throws Exception {
 		return api.delete(userId, "/api/rooms/" + roomId + "/members/" + memberId(targetUserId));
+	}
+
+	private Result leave(long userId) throws Exception {
+		return api.delete(userId, "/api/rooms/" + roomId + "/members/me");
 	}
 
 	private String inviteCode() throws Exception {

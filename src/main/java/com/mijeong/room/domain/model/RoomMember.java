@@ -25,4 +25,10 @@ public record RoomMember(@Nullable Long id, long roomId, long userId, RoomRole r
 			throw new BusinessException(ErrorCode.CONFLICT, "방장은 내보낼 수 없습니다.");
 		}
 	}
+
+	public void requireLeavable() {
+		if (role == RoomRole.OWNER) {
+			throw new BusinessException(ErrorCode.CONFLICT, "방장은 나갈 수 없습니다. 회의실 삭제만 할 수 있습니다.");
+		}
+	}
 }
