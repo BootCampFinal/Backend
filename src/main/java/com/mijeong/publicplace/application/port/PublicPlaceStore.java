@@ -7,6 +7,9 @@ import java.util.List;
 
 public interface PublicPlaceStore {
 
+	/** 이 자료의 개수. 영업하지 않는 곳도 센다. */
+	int count(PlaceSource source);
+
 	/** 처음 보는 번호는 넣고, 있는 번호는 덮어쓴다. */
 	void saveAll(PlaceSource source, List<NewPublicPlace> places, LocalDateTime syncedAt);
 

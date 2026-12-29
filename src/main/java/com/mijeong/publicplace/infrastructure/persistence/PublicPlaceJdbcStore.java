@@ -20,6 +20,11 @@ class PublicPlaceJdbcStore implements PublicPlaceStore {
 	}
 
 	@Override
+	public int count(PlaceSource source) {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM public_places WHERE source = ?", Integer.class, source.name());
+	}
+
+	@Override
 	public void saveAll(PlaceSource source, List<NewPublicPlace> places, LocalDateTime syncedAt) {
 		List<Object[]> rows = places.stream().map(place -> new Object[] { source.name(), place.key(), place.name(),
 				place.searchName(), place.address(), round(place.latitude()), round(place.longitude()), place.tagCode(),

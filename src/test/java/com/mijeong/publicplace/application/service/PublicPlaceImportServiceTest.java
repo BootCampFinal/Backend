@@ -111,6 +111,11 @@ class PublicPlaceImportServiceTest {
 	void 저장하다가_실패하면_먼저_넣은_줄도_되돌린다() {
 		PublicPlaceStore failing = new PublicPlaceStore() {
 			@Override
+			public int count(PlaceSource source) {
+				return store.count(source);
+			}
+
+			@Override
 			public void saveAll(PlaceSource source, List<NewPublicPlace> places, LocalDateTime syncedAt) {
 				store.saveAll(source, places, syncedAt);
 			}
