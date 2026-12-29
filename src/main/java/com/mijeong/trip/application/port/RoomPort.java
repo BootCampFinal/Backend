@@ -6,8 +6,8 @@ public interface RoomPort {
 	/** 읽기만 하는 요청에 쓴다. */
 	void requireEditor(long roomId, long userId);
 
-	/** 바꾸는 요청이 트랜잭션에서 맨 먼저 부른다. */
-	void lockForEdit(long roomId, long userId);
+	/** 바꾸는 요청이 트랜잭션에서 맨 먼저 부른다. 여행 일수를 돌려준다. 날짜를 정하지 않았으면 0. */
+	int lockForEdit(long roomId, long userId);
 
 	/** 바꾼 뒤 마지막에 한 번 부른다. 새 버전을 돌려준다. */
 	long raiseVersion(long roomId);

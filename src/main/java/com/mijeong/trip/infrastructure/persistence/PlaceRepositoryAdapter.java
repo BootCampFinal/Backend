@@ -25,6 +25,11 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	}
 
 	@Override
+	public boolean existsInRoom(long roomId, long placeId) {
+		return places.existsByIdAndRoomIdAndDeletionIdIsNull(placeId, roomId);
+	}
+
+	@Override
 	public Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds) {
 		return places.findAddedPublicPlaceIds(roomId, publicPlaceIds);
 	}

@@ -29,6 +29,11 @@ public record RoomInfo(String name, @Nullable String description, @Nullable Loca
 		return info;
 	}
 
+	/** 시작일을 포함한 여행 일수. 날짜를 정하지 않았으면 0. */
+	public int tripDays() {
+		return startDate == null || endDate == null ? 0 : (int) ChronoUnit.DAYS.between(startDate, endDate) + 1;
+	}
+
 	private List<FieldError> findErrors() {
 		List<FieldError> errors = new ArrayList<>();
 		if (name.isEmpty()) {

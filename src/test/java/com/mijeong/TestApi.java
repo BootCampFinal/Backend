@@ -31,6 +31,10 @@ public record TestApi(MockMvc mvc, JsonMapper json) {
 		return send(withBody(MockMvcRequestBuilders.patch(url), body).with(loggedIn(userId)));
 	}
 
+	public Result put(long userId, String url, String body) throws Exception {
+		return send(withBody(MockMvcRequestBuilders.put(url), body).with(loggedIn(userId)));
+	}
+
 	public Result send(MockHttpServletRequestBuilder request) throws Exception {
 		MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
 		return new Result(response.getStatus(), json.readTree(response.getContentAsString(StandardCharsets.UTF_8)));

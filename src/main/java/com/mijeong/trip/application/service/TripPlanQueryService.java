@@ -4,9 +4,11 @@ import com.mijeong.trip.application.usecase.TripPlanQueryUseCase;
 import com.mijeong.trip.application.usecase.TripPlanView;
 import com.mijeong.trip.application.usecase.TripPlanView.FolderView;
 import com.mijeong.trip.application.usecase.TripPlanView.PlaceView;
+import com.mijeong.trip.application.usecase.TripPlanView.PlanItemView;
 import com.mijeong.trip.application.usecase.TripPlanView.TagView;
 import com.mijeong.trip.domain.model.Place;
 import com.mijeong.trip.domain.repository.FolderRepository;
+import com.mijeong.trip.domain.repository.ItineraryRepository;
 import com.mijeong.trip.domain.repository.PlaceRepository;
 import com.mijeong.trip.domain.repository.TagRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ class TripPlanQueryService implements TripPlanQueryUseCase {
 	private final FolderRepository folderRepository;
 	private final TagRepository tagRepository;
 	private final PlaceRepository placeRepository;
+	private final ItineraryRepository itineraryRepository;
 
 	@Override
 	public TripPlanView getPlan(long roomId) {
@@ -31,7 +34,11 @@ class TripPlanQueryService implements TripPlanQueryUseCase {
 				tagRepository.findAllByRoomId(roomId).stream()
 						.map(tag -> new TagView(tag.id(), tag.name(), tag.code().name()))
 						.toList(),
-				placeRepository.findAllByRoomId(roomId).stream().map(TripPlanQueryService::toPlaceView).toList());
+				placeRepository.findAllByRoomId(roomId).stream().map(TripPlanQueryService::toPlaceView).toList(),
+				itineraryRepository.findAllByRoomId(roomId).stream()
+						.map(item -> new PlanItemView(item.id(), item.placeId(), item.dayNumber(), item.position(),
+								item.createdBy()))
+						.toList());
 	}
 
 	private static PlaceView toPlaceView(Place place) {

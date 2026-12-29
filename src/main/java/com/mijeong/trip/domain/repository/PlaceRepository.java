@@ -14,6 +14,9 @@ public interface PlaceRepository {
 	/** 담은 순서. */
 	List<Place> findAllByRoomId(long roomId);
 
+	/** 다른 회의실의 후보지는 없는 것과 같다. */
+	boolean existsInRoom(long roomId, long placeId);
+
 	/** 받은 공공 자료 번호 가운데 이 회의실에 이미 담은 것. */
 	Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds);
 }

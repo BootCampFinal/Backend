@@ -8,13 +8,16 @@ import com.mijeong.state.application.usecase.RoomStateQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateView;
 import com.mijeong.state.application.usecase.RoomStateView.StateMember;
 import com.mijeong.state.application.usecase.RoomStateView.StatePlace;
+import com.mijeong.state.application.usecase.RoomStateView.StatePlanItem;
 import com.mijeong.state.application.usecase.RoomStateView.StateRoom;
 import com.mijeong.trip.application.usecase.TripPlanQueryUseCase;
 import com.mijeong.trip.application.usecase.TripPlanView;
 import com.mijeong.trip.application.usecase.TripPlanView.PlaceView;
+import com.mijeong.trip.application.usecase.TripPlanView.PlanItemView;
 import com.mijeong.user.application.usecase.UserQueryUseCase;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -46,19 +49,21 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 		if (since != null && since == version) {
 			return RoomStateView.unchanged(version, onlineMemberIds);
 		}
-		// 한계: 편집 권한 요청과 일정은 그 기능의 이슈에서 채운다
+		// 한계: 편집 권한 요청은 그 기능의 이슈에서 채운다
 		RoomDetailView room = roomQueryUseCase.getDetail(roomId, userId);
 		TripPlanView plan = tripPlanQueryUseCase.getPlan(roomId);
-		Map<Long, String> nicknames = getNicknames(room.members(), plan.places());
+		Map<Long, String> nicknames = getNicknames(room.members(), plan);
 		return new RoomStateView(true, room.version(), onlineMemberIds, room.myMemberId(), toStateRoom(room),
 				toStateMembers(room.members(), nicknames), List.of(), plan.folders(), plan.tags(),
-				toStatePlaces(plan.places(), nicknames), List.of());
+				toStatePlaces(plan.places(), nicknames), toStatePlanItems(plan.planItems(), nicknames));
 	}
 
 	/** 담은 사람은 나갔거나 내보내져 일행에 없을 수 있다 (T-26). */
-	private Map<Long, String> getNicknames(List<MemberView> members, List<PlaceView> places) {
-		return userQueryUseCase.getNicknames(Stream.concat(members.stream().map(MemberView::userId),
-				places.stream().map(PlaceView::createdBy)).collect(Collectors.toSet()));
+	private Map<Long, String> getNicknames(List<MemberView> members, TripPlanView plan) {
+		return userQueryUseCase.getNicknames(Stream.of(members.stream().map(MemberView::userId),
+				plan.places().stream().map(PlaceView::createdBy),
+				plan.planItems().stream().map(PlanItemView::createdBy))
+				.flatMap(Function.identity()).collect(Collectors.toSet()));
 	}
 
 	private static List<StateMember> toStateMembers(List<MemberView> members, Map<Long, String> nicknames) {
@@ -72,6 +77,14 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 				.map(place -> new StatePlace(place.id(), place.folderId(), place.tagId(), place.name(), place.address(),
 						place.latitude().doubleValue(), place.longitude().doubleValue(), place.description(),
 						place.source(), place.publicPlaceId(), nicknames.get(place.createdBy())))
+				.toList();
+	}
+
+	private static List<StatePlanItem> toStatePlanItems(List<PlanItemView> items, Map<Long, String> nicknames) {
+		// 한계: 시작 시각과 메모는 적는 기능(F-PLAN-03)에서 채운다
+		return items.stream()
+				.map(item -> new StatePlanItem(item.id(), item.placeId(), item.dayNumber(), item.position(), null, null,
+						nicknames.get(item.createdBy())))
 				.toList();
 	}
 
