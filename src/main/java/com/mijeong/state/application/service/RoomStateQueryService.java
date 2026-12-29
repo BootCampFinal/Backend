@@ -1,5 +1,6 @@
 package com.mijeong.state.application.service;
 
+import com.mijeong.realtime.application.usecase.PresenceQueryUseCase;
 import com.mijeong.room.application.usecase.RoomDetailView;
 import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
@@ -36,6 +37,7 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 	private final RoomQueryUseCase roomQueryUseCase;
 	private final TripPlanQueryUseCase tripPlanQueryUseCase;
 	private final UserQueryUseCase userQueryUseCase;
+	private final PresenceQueryUseCase presenceQueryUseCase;
 
 	/** 나누어 읽는 동안 다른 사람이 고쳐도 버전과 내용이 같은 순간의 값이 되게 한다. */
 	@Override
@@ -43,11 +45,11 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 	public RoomStateView getState(long roomId, long userId, @Nullable Long since) {
 		// 일행인지는 여기서 확인된다
 		long version = roomQueryUseCase.getVersion(roomId, userId);
-		// 한계: 접속한 사람, 편집 권한 요청은 그 기능의 이슈에서 채운다
-		List<Long> onlineMemberIds = List.of();
+		List<Long> onlineMemberIds = presenceQueryUseCase.getOnlineMemberIds(roomId);
 		if (since != null && since == version) {
 			return RoomStateView.unchanged(version, onlineMemberIds);
 		}
+		// 한계: 편집 권한 요청은 그 기능의 이슈에서 채운다
 		RoomDetailView room = roomQueryUseCase.getDetail(roomId, userId);
 		TripPlanView plan = tripPlanQueryUseCase.getPlan(roomId);
 		Map<Long, String> nicknames = getNicknames(room.members(), plan);

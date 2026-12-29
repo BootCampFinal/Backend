@@ -15,6 +15,7 @@
 | `SPRING_DATASOURCE_USERNAME` | `root` | MySQL 사용자 |
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/mijeong?createDatabaseIfNotExist=true` | `mijeong` DB가 없으면 만든다 |
 | `SPRINGDOC_APIDOCS_ENABLED` | `false` | `true`면 API 문서를 연다. 배포한 서버에는 넣지 않는다 |
+| `FRONTEND_ORIGINS` | `http://localhost:3000` | WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다. 배포한 서버에는 실제 화면 주소를 넣는다 |
 | `TOUR_API_KEY` | 없음 | TourAPI 인증키(Decoding 키). 관광지 자료를 넣을 때만 필요하다 |
 
 ### IntelliJ
