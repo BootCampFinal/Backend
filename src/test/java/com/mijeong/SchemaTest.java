@@ -34,7 +34,7 @@ class SchemaTest {
 				WHERE table_schema = DATABASE()""", String.class))
 				.contains("users", "social_accounts", "rooms", "room_members", "invites", "edit_requests",
 						"folders", "tags", "public_places", "places", "plan_items", "deletions",
-						"deletion_moved_places", "spring_session", "spring_session_attributes");
+						"deletion_moved_places", "change_logs", "spring_session", "spring_session_attributes");
 	}
 
 	/** Linux의 MySQL은 테이블 이름의 대소문자를 가린다. Spring Session은 대문자로 찾는다. */
@@ -110,6 +110,8 @@ class SchemaTest {
 		assertBlocked("ck_place_source", () -> insertPlace(f, "KAKAO"));
 		assertBlocked("ck_deletion_type", () -> insert("deletions",
 				"room_id, user_id, target_type, target_id", f.room + ", " + f.user + ", 'ROOM', 1"));
+		assertBlocked("ck_change_action", () -> insertChange("RENAME", "PLACE"));
+		assertBlocked("ck_change_type", () -> insertChange("CREATE", "INVITE"));
 		assertBlocked("ck_item_day", () -> insertPlanItem(f, "0"));
 		assertBlocked("ck_item_day", () -> insertPlanItem(f, "31"));
 	}
@@ -145,6 +147,11 @@ class SchemaTest {
 						"%d, %d, '%s', 1".formatted(f.room, f.user, type));
 			}
 		}).doesNotThrowAnyException();
+	}
+
+	private void insertChange(String action, String targetType) {
+		insert("change_logs", "room_id, user_id, action, target_type, target_id, target_name, changed_at",
+				"1, 1, '%s', '%s', 1, '이름', %s".formatted(action, targetType, NOW));
 	}
 
 	@Test
