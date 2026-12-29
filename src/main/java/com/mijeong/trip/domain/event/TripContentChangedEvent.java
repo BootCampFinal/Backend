@@ -4,7 +4,7 @@ import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 여행 계획의 내용이 바뀌었다 (E-20, E-21, E-25, E-29~E-32). 받는 쪽은 같은 트랜잭션에서 처리한다 (결정 0003). 받는 쪽이
+ * 여행 계획의 내용이 바뀌었다 (E-20~E-32, E-34). 받는 쪽은 같은 트랜잭션에서 처리한다 (결정 0003). 받는 쪽이
  * 여행 계획의 테이블을 읽지 않도록 바꾼 때의 이름과 값을 담는다.
  *
  * @param field 고치거나 옮긴 칸. 만들고 지울 때는 없다
@@ -16,11 +16,11 @@ public record TripContentChangedEvent(long roomId, long userId, Action action, T
 		Instant changedAt) {
 
 	public enum Action {
-		CREATE, UPDATE, MOVE, DELETE
+		CREATE, UPDATE, MOVE, DELETE, UNDO
 	}
 
 	public enum TargetType {
-		FOLDER, PLACE, PLAN_ITEM
+		FOLDER, TAG, PLACE, PLAN_ITEM
 	}
 
 	public static TripContentChangedEvent created(long roomId, long userId, TargetType type, long targetId, String name,
@@ -45,6 +45,11 @@ public record TripContentChangedEvent(long roomId, long userId, Action action, T
 	public static TripContentChangedEvent deleted(long roomId, long userId, TargetType type, long targetId, String name,
 			Instant now) {
 		return new TripContentChangedEvent(roomId, userId, Action.DELETE, type, targetId, name, null, null, null, now);
+	}
+
+	public static TripContentChangedEvent undone(long roomId, long userId, TargetType type, long targetId, String name,
+			Instant now) {
+		return new TripContentChangedEvent(roomId, userId, Action.UNDO, type, targetId, name, null, null, null, now);
 	}
 
 	private static @Nullable String text(@Nullable Object value) {

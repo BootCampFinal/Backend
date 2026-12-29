@@ -85,6 +85,9 @@ class FolderCommandService implements FolderCommandUseCase {
 		});
 		itineraryRepository.updatePositions(moved);
 		folderRepository.hide(folderId, undoId, now);
+		// 함께 지운 후보지와 일정 항목은 따로 적지 않는다
+		events.publishEvent(TripContentChangedEvent.deleted(roomId, userId, TargetType.FOLDER, folderId, folder.name(),
+				now));
 		return new RemovedView(undoId, roomPort.raiseVersion(roomId));
 	}
 

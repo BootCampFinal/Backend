@@ -14,6 +14,8 @@ public interface ChangeLogRepository {
 
 	void delete(long id);
 
+	void deleteAllByRoomId(long roomId);
+
 	/** 같은 것의 같은 칸에 마지막으로 적은 줄. */
 	Optional<ChangeLog> findLast(long roomId, String targetType, long targetId, String field);
 

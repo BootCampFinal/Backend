@@ -31,6 +31,11 @@ class ChangeLogRepositoryAdapter implements ChangeLogRepository {
 	}
 
 	@Override
+	public void deleteAllByRoomId(long roomId) {
+		logs.deleteAllByRoomId(roomId);
+	}
+
+	@Override
 	public Optional<ChangeLog> findLast(long roomId, String targetType, long targetId, String field) {
 		return logs.findFirstByRoomIdAndTargetTypeAndTargetIdAndFieldOrderByIdDesc(roomId, targetType, targetId, field)
 				.map(ChangeLogJpaEntity::toDomain);

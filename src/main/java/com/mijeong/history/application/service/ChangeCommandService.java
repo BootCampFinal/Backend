@@ -18,6 +18,11 @@ class ChangeCommandService implements ChangeCommandUseCase {
 	private final ChangeLogRepository changeLogRepository;
 
 	@Override
+	public void deleteAll(long roomId) {
+		changeLogRepository.deleteAllByRoomId(roomId);
+	}
+
+	@Override
 	public void record(RecordChangeCommand command) {
 		ChangeLog next = new ChangeLog(null, command.roomId(), command.userId(), command.action(), command.targetType(),
 				command.targetId(), command.targetName(), command.field(), command.oldValue(), command.newValue(),

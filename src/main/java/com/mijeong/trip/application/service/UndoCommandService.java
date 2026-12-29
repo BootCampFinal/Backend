@@ -5,6 +5,8 @@ import com.mijeong.global.error.ErrorCode;
 import com.mijeong.trip.application.port.RoomPort;
 import com.mijeong.trip.application.usecase.UndoCommandUseCase;
 import com.mijeong.trip.application.usecase.UndoneView;
+import com.mijeong.trip.domain.event.TripContentChangedEvent;
+import com.mijeong.trip.domain.event.TripContentChangedEvent.TargetType;
 import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.model.Folder;
 import com.mijeong.trip.domain.model.Itinerary;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +37,7 @@ class UndoCommandService implements UndoCommandUseCase {
 	private final FolderRepository folderRepository;
 	private final ItineraryRepository itineraryRepository;
 	private final RoomPort roomPort;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	@Override
@@ -52,7 +56,32 @@ class UndoCommandService implements UndoCommandUseCase {
 			case FOLDER -> restoreFolder(roomId, tripDays, deletion.targetId(), undoId, now);
 		}
 		deletionRepository.markUndone(undoId, now);
+		publishUndone(deletion, now);
 		return new UndoneView(roomPort.raiseVersion(roomId));
+	}
+
+	/** 되돌린 것 한 줄만 적는다. 되돌린 뒤에 읽어야 이름이 보인다. */
+	private void publishUndone(Deletion deletion, Instant now) {
+		long roomId = deletion.roomId();
+		long targetId = deletion.targetId();
+		TargetType type = switch (deletion.target()) {
+			case PLACE -> TargetType.PLACE;
+			case PLAN_ITEM -> TargetType.PLAN_ITEM;
+			case FOLDER -> TargetType.FOLDER;
+		};
+		String name = switch (deletion.target()) {
+			case PLACE -> placeRepository.find(roomId, targetId).orElseThrow().name();
+			case PLAN_ITEM -> placeNameOfItem(roomId, targetId);
+			case FOLDER -> folderRepository.findAllByRoomId(roomId).stream().filter(folder -> folder.id() == targetId)
+					.findFirst().orElseThrow().name();
+		};
+		events.publishEvent(TripContentChangedEvent.undone(roomId, deletion.userId(), type, targetId, name, now));
+	}
+
+	private String placeNameOfItem(long roomId, long itemId) {
+		long placeId = itineraryRepository.findAllByRoomId(roomId).stream().filter(item -> item.id() == itemId)
+				.findFirst().orElseThrow().placeId();
+		return placeRepository.find(roomId, placeId).orElseThrow().name();
 	}
 
 	/** 있던 폴더가 없어졌으면 기본 폴더로 돌려놓는다. 함께 숨긴 일정 항목도 되돌린다. */
