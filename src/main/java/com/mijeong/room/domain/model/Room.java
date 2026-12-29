@@ -2,7 +2,9 @@ package com.mijeong.room.domain.model;
 
 import com.mijeong.global.error.BusinessException;
 import com.mijeong.global.error.ErrorCode;
+import com.mijeong.global.error.FieldError;
 import java.time.Instant;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -45,6 +47,13 @@ public class Room {
 	/** 이미 들어온 사람의 권한은 바뀌지 않는다. */
 	public Room changeLinkRole(RoomRole linkRole) {
 		return new Room(id, info, country, linkRole, version, createdAt, updatedAt);
+	}
+
+	/** 지우기 전에 적은 이름은 글자까지 같아야 한다 (T-16). 실수로 지우는 것을 막는다. */
+	public void requireSameName(@Nullable String typed) {
+		if (!info.name().equals(typed)) {
+			throw BusinessException.invalidInput(List.of(new FieldError("name", "회의실 이름을 똑같이 적어 주세요.")));
+		}
 	}
 
 	/** 초대 링크로 새 일행을 받는다. memberCount는 회의실 줄을 잠근 뒤에 센 지금의 인원이다. */

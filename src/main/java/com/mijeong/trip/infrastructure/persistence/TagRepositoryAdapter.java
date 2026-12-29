@@ -36,4 +36,9 @@ class TagRepositoryAdapter implements TagRepository {
 	public List<Tag> findAllByRoomId(long roomId) {
 		return tags.findByRoomIdOrderById(roomId).stream().map(TagJpaEntity::toDomain).toList();
 	}
+
+	@Override
+	public void deleteAllByRoomId(long roomId) {
+		tags.deleteAllByRoomId(roomId);
+	}
 }

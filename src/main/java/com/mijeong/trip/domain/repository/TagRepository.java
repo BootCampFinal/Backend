@@ -18,4 +18,7 @@ public interface TagRepository {
 
 	/** 만든 순서. */
 	List<Tag> findAllByRoomId(long roomId);
+
+	/** 숨긴 것까지 정말로 지운다. 회의실을 지울 때만 쓴다. */
+	void deleteAllByRoomId(long roomId);
 }

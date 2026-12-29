@@ -14,4 +14,7 @@ public interface DeletionRepository {
 	Optional<Deletion> find(long roomId, long deletionId);
 
 	void markUndone(long deletionId, Instant now);
+
+	/** 숨긴 것까지 정말로 지운다. 회의실을 지울 때만 쓴다. */
+	void deleteAllByRoomId(long roomId);
 }

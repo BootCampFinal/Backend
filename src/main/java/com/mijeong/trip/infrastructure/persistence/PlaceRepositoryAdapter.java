@@ -66,4 +66,9 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	public void changeTag(long fromTagId, long toTagId, Instant now) {
 		places.changeTag(fromTagId, toTagId, now);
 	}
+
+	@Override
+	public void deleteAllByRoomId(long roomId) {
+		places.deleteAllByRoomId(roomId);
+	}
 }

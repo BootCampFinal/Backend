@@ -82,6 +82,14 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 		afterLeaving(roomId, room);
 	}
 
+	@Override
+	public synchronized void disconnectAll(long roomId) {
+		RoomPresence room = rooms.remove(roomId);
+		if (room != null) {
+			signalPort.disconnect(room.connectionIds());
+		}
+	}
+
 	private void afterLeaving(long roomId, RoomPresence room) {
 		if (room.connectionIds().isEmpty()) {
 			rooms.remove(roomId);

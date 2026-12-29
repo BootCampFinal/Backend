@@ -36,8 +36,13 @@ class RoomRepositoryAdapter implements RoomRepository {
 	}
 
 	@Override
-	public void lock(long roomId) {
-		rooms.lock(roomId);
+	public boolean lock(long roomId) {
+		return rooms.lock(roomId).isPresent();
+	}
+
+	@Override
+	public void delete(long roomId) {
+		rooms.deleteRoomById(roomId);
 	}
 
 	@Override

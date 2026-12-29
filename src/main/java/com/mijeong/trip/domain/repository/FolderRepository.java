@@ -21,4 +21,7 @@ public interface FolderRepository {
 
 	/** 만든 순서. 기본 폴더가 맨 앞이다. */
 	List<Folder> findAllByRoomId(long roomId);
+
+	/** 숨긴 것까지 정말로 지운다. 회의실을 지울 때만 쓴다. */
+	void deleteAllByRoomId(long roomId);
 }
