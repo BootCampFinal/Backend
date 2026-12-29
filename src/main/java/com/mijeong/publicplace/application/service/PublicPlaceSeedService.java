@@ -20,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class PublicPlaceSeedService implements PublicPlaceSeedUseCase {
 
+	/** 이보다 적으면 아직 채우지 않은 것으로 본다. 테스트를 중간에 끄면 같은 DB에 시험용 장소가 몇 곳 남기 때문이다. */
+	private static final int FILLED_MIN = 100;
+
 	private final PlaceSeedReader reader;
 	private final PublicPlaceStore store;
 	private final Clock clock;
@@ -27,7 +30,8 @@ class PublicPlaceSeedService implements PublicPlaceSeedUseCase {
 	@Override
 	@Transactional
 	public int fillEmpty() {
-		List<PlaceSource> empty = Arrays.stream(PlaceSource.values()).filter(store::isEmpty).toList();
+		List<PlaceSource> empty = Arrays.stream(PlaceSource.values()).filter(source -> store.count(source) < FILLED_MIN)
+				.toList();
 		if (empty.isEmpty()) {
 			return 0;
 		}

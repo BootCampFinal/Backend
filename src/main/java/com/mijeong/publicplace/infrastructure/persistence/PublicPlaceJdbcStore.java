@@ -20,9 +20,8 @@ class PublicPlaceJdbcStore implements PublicPlaceStore {
 	}
 
 	@Override
-	public boolean isEmpty(PlaceSource source) {
-		return !jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM public_places WHERE source = ?)", Boolean.class,
-				source.name());
+	public int count(PlaceSource source) {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM public_places WHERE source = ?", Integer.class, source.name());
 	}
 
 	@Override

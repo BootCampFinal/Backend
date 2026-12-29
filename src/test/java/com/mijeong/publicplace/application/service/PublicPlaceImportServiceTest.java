@@ -111,8 +111,8 @@ class PublicPlaceImportServiceTest {
 	void 저장하다가_실패하면_먼저_넣은_줄도_되돌린다() {
 		PublicPlaceStore failing = new PublicPlaceStore() {
 			@Override
-			public boolean isEmpty(PlaceSource source) {
-				return store.isEmpty(source);
+			public int count(PlaceSource source) {
+				return store.count(source);
 			}
 
 			@Override

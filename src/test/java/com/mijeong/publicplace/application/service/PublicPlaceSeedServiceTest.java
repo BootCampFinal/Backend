@@ -10,6 +10,7 @@ import com.mijeong.publicplace.application.usecase.PublicPlaceSeedUseCase;
 import com.mijeong.publicplace.application.usecase.PublicPlaceView;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,14 +50,23 @@ class PublicPlaceSeedServiceTest {
 	/** 직접 넣은 새 자료를 레포의 옛 자료로 덮어쓰지 않는다. */
 	@Test
 	void 이미_있는_자료는_두고_없는_자료만_채운다() {
-		jdbc.update("""
-				INSERT INTO public_places (source, source_key, name, search_name, latitude, longitude, is_open, synced_at)
-				VALUES ('STORE', 'seed-test', '내가 넣은 곳', '내가넣은곳', 33.5, 126.5, 0, '2026-12-01')""");
+		insertStores(100);
 
 		seed.fillEmpty();
 
-		assertThat(count("STORE")).isOne();
+		assertThat(count("STORE")).isEqualTo(100);
 		assertThat(count("TOUR")).isPositive();
+	}
+
+	/** 테스트를 중간에 끄면 시험용 장소가 지워지지 않고 남는다. */
+	@Test
+	void 시험용_장소가_몇_곳_남아_있어도_채운다() {
+		insertStores(99);
+
+		int saved = seed.fillEmpty();
+
+		assertThat(saved).isEqualTo(reader.readAll().size());
+		assertThat(count("STORE") + count("TOUR")).isEqualTo(saved + 99);
 	}
 
 	@Test
@@ -71,6 +81,13 @@ class PublicPlaceSeedServiceTest {
 			assertThat(place.latitude().doubleValue()).isBetween(33.0, 34.1);
 			assertThat(place.longitude().doubleValue()).isBetween(126.0, 127.1);
 		});
+	}
+
+	private void insertStores(int count) {
+		jdbc.batchUpdate("""
+				INSERT INTO public_places (source, source_key, name, search_name, latitude, longitude, is_open, synced_at)
+				VALUES ('STORE', ?, '내가 넣은 곳', '내가넣은곳', 33.5, 126.5, 0, '2026-12-01')""",
+				IntStream.range(0, count).mapToObj(number -> new Object[] { "seed-test-" + number }).toList());
 	}
 
 	private int count(String source) {
