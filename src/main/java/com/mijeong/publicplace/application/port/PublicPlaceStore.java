@@ -7,6 +7,9 @@ import java.util.List;
 
 public interface PublicPlaceStore {
 
+	/** 이 자료가 한 곳도 없는가. 영업하지 않는 곳도 있는 것으로 친다. */
+	boolean isEmpty(PlaceSource source);
+
 	/** 처음 보는 번호는 넣고, 있는 번호는 덮어쓴다. */
 	void saveAll(PlaceSource source, List<NewPublicPlace> places, LocalDateTime syncedAt);
 

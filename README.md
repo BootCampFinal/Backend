@@ -16,7 +16,8 @@
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/mijeong?createDatabaseIfNotExist=true` | `mijeong` DB가 없으면 만든다 |
 | `SPRINGDOC_APIDOCS_ENABLED` | `false` | `true`면 API 문서를 연다. 배포한 서버에는 넣지 않는다 |
 | `FRONTEND_ORIGINS` | `http://localhost:3000` | WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다. 배포한 서버에는 실제 화면 주소를 넣는다 |
-| `TOUR_API_KEY` | 없음 | TourAPI 인증키(Decoding 키). 관광지 자료를 넣을 때만 필요하다 |
+| `TOUR_API_KEY` | 없음 | TourAPI 인증키(Decoding 키). 관광지를 새 자료로 바꿀 때만 필요하다. 평소에는 넣지 않는다 |
+| `PLACE_SEED` | `true` | 서버를 켤 때 장소 자료가 비어 있으면 채운다. `false`면 채우지 않는다 |
 
 ### IntelliJ
 
@@ -38,9 +39,17 @@ $env:SPRING_DATASOURCE_PASSWORD = "내 비밀번호"
 
 Frontend의 API 타입을 만들 때 쓴다. `SPRINGDOC_APIDOCS_ENABLED=true`를 넣고 서버를 켜면 http://localhost:8080/v3/api-docs 에서 OpenAPI JSON이 열린다. Controller를 더하면 저절로 나온다.
 
-### 제주 장소 자료 넣기
+### 제주 장소 자료
 
-장소 검색에 쓰는 `public_places`를 채운다. 서버를 켤 때는 넣지 않고, 아래 명령을 실행할 때만 넣고 끝난다. 받은 파일과 인증키는 커밋하지 않는다.
+**따로 할 일은 없다.** 서버를 켤 때 `public_places`가 비어 있으면 레포에 있는 `src/main/resources/data/jeju-places.csv.gz`로 저절로 채운다. 처음 켤 때 한 번만 넣고, 로그에 「비어 있던 장소 자료를 채웠습니다」가 나온다. 인증키는 필요 없다.
+
+- 파일에는 2026년 9월 상가정보 30,775곳과 2026년 12월 29일에 받은 관광지 849곳이 있다. 쓸 업종만 골라 둔 것이다.
+- 상가정보와 관광지를 따로 보고, 한 곳도 없는 쪽만 채운다. 이미 넣은 자료는 덮어쓰지 않는다. 그래서 파일이 새로 바뀌어도 이미 채운 DB는 그대로다.
+- 레포를 공개로 바꾸기 전에 두 자료의 이용 조건을 확인한다.
+
+### 장소를 새 자료로 바꾸기
+
+더 새로운 자료가 필요할 때만 한다. 아래 명령을 실행할 때만 넣고 끝난다. 받은 원본 파일과 인증키는 커밋하지 않는다.
 
 1. **상가정보:** 공공데이터포털에서 「소상공인시장진흥공단_상가(상권)정보」를 받아 레포 밖에 압축을 풀고, 제주 CSV의 위치를 적는다.
 
