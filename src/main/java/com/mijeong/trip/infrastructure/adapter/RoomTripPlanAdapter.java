@@ -16,4 +16,9 @@ class RoomTripPlanAdapter implements TripPlanPort {
 	public void createDefaults(long roomId) {
 		tripPlanCommandUseCase.createDefaults(roomId);
 	}
+
+	@Override
+	public int moveItemsAfter(long roomId, int tripDays) {
+		return tripPlanCommandUseCase.moveItemsAfter(roomId, tripDays);
+	}
 }

@@ -1,9 +1,12 @@
 package com.mijeong.room.application.service;
 
 import com.mijeong.room.application.command.CreateRoomCommand;
+import com.mijeong.room.application.command.EditRoomCommand;
 import com.mijeong.room.application.port.TripPlanPort;
 import com.mijeong.room.application.usecase.RoomCommandUseCase;
 import com.mijeong.room.application.usecase.RoomCreatedView;
+import com.mijeong.room.application.usecase.RoomEditUseCase;
+import com.mijeong.room.application.usecase.RoomEditedView;
 import com.mijeong.room.domain.model.Invite;
 import com.mijeong.room.domain.model.Room;
 import com.mijeong.room.domain.model.RoomInfo;
@@ -13,6 +16,7 @@ import com.mijeong.room.domain.repository.RoomMemberRepository;
 import com.mijeong.room.domain.repository.RoomRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +29,7 @@ class RoomCommandService implements RoomCommandUseCase {
 	private final RoomMemberRepository roomMemberRepository;
 	private final InviteRepository inviteRepository;
 	private final TripPlanPort tripPlanPort;
+	private final RoomEditUseCase roomEditUseCase;
 	private final Clock clock;
 
 	@Override
@@ -37,5 +42,20 @@ class RoomCommandService implements RoomCommandUseCase {
 		inviteRepository.add(Invite.create(room.getId(), now));
 		tripPlanPort.createDefaults(room.getId());
 		return new RoomCreatedView(room.getId(), room.getVersion());
+	}
+
+	@Override
+	@Transactional
+	public RoomEditedView editRoom(EditRoomCommand command) {
+		long roomId = command.roomId();
+		int oldTripDays = roomEditUseCase.lockForEdit(roomId, command.userId());
+		// 잠근 뒤에 읽은 값에 보낸 칸만 덮으므로, 동시에 고친 다른 칸이 사라지지 않는다
+		Room room = roomRepository.findById(roomId).orElseThrow();
+		RoomInfo info = room.getInfo()
+				.change(command.name(), command.description(), command.startDate(), command.endDate());
+		roomRepository.update(room.changeInfo(info));
+		int moved = info.tripDays() < oldTripDays ? tripPlanPort.moveItemsAfter(roomId, info.tripDays()) : 0;
+		// 한계: 늦게 도착한 것을 건너뛰는 규칙(ageMs)은 P0-나머지(오프라인)에서 더한다
+		return new RoomEditedView(roomId, roomEditUseCase.raiseVersion(roomId), moved, List.of());
 	}
 }

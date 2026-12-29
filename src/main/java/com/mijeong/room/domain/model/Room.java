@@ -37,6 +37,11 @@ public class Room {
 		return new Room(id, info, country, linkRole, version, createdAt, updatedAt);
 	}
 
+	/** 버전과 바뀐 때는 저장한 뒤에 버전을 올릴 때 함께 바뀐다. */
+	public Room changeInfo(RoomInfo info) {
+		return new Room(id, info, country, linkRole, version, createdAt, updatedAt);
+	}
+
 	/** 이미 들어온 사람의 권한은 바뀌지 않는다. */
 	public Room changeLinkRole(RoomRole linkRole) {
 		return new Room(id, info, country, linkRole, version, createdAt, updatedAt);
