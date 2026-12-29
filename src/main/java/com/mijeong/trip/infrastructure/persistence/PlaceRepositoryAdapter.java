@@ -2,6 +2,7 @@ package com.mijeong.trip.infrastructure.persistence;
 
 import com.mijeong.trip.domain.model.Place;
 import com.mijeong.trip.domain.repository.PlaceRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +18,11 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	@Override
 	public long add(Place place) {
 		return places.save(PlaceJpaEntity.from(place)).toDomain().id();
+	}
+
+	@Override
+	public void hide(long placeId, long deletionId, Instant now) {
+		places.hide(placeId, deletionId, now);
 	}
 
 	@Override

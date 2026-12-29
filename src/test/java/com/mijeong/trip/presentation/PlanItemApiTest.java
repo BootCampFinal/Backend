@@ -427,6 +427,89 @@ class PlanItemApiTest {
 		assertNotes(item, null, "그대로");
 	}
 
+	@Test
+	void t34_1일차와_3일차에_담긴_후보지를_지우면_모두_사라지고_남은_순서가_이어진다() throws Exception {
+		long otherPlaceId = addPlace(younghee, roomId);
+		long before = add(1, null).data("/id").asLong();
+		long first = addOther(otherPlaceId, 1);
+		long removed = add(3, null).data("/id").asLong();
+		long third = addOther(otherPlaceId, 3);
+		long undated = add(null, null).data("/id").asLong();
+		remove(younghee, removed).data("");
+		long again = add(3, null).data("/id").asLong();
+		long version = version();
+
+		Result deleted = deletePlace(chulsoo, placeId);
+		long undoId = deleted.data("/undoId").asLong();
+
+		assertThat(deleted.data("/version").asLong()).isEqualTo(version + 1).isEqualTo(version());
+		assertThat(state(younghee).at("/places").valueStream().map(place -> place.at("/id").asLong()))
+				.containsExactly(otherPlaceId);
+		assertDay(1, first);
+		assertDay(3, third);
+		assertDay(null);
+		assertThat(jdbc.queryForList("SELECT id FROM plan_items WHERE deletion_id = ? ORDER BY id", Long.class,
+				undoId)).containsExactly(before, undated, again);
+		// 전에 따로 뺀 항목은 그때의 삭제 기록 그대로다
+		assertThat(jdbc.queryForObject("SELECT deletion_id FROM plan_items WHERE id = ?", Long.class, removed))
+				.isNotEqualTo(undoId);
+		assertThat(jdbc.queryForMap("SELECT user_id, target_type, target_id FROM deletions WHERE id = ?", undoId))
+				.containsEntry("user_id", chulsoo).containsEntry("target_type", "PLACE")
+				.containsEntry("target_id", placeId);
+	}
+
+	@Test
+	void 검색으로_담았던_곳을_지우면_다시_담을_수_있다() throws Exception {
+		long publicPlaceId = jdbc.queryForObject("SELECT public_place_id FROM places WHERE id = ?", Long.class,
+				placeId);
+		deletePlace(younghee, placeId).data("");
+
+		long newPlaceId = api.post(younghee, "/api/rooms/" + roomId + "/places",
+				"{\"type\": \"PUBLIC\", \"publicPlaceId\": %d}".formatted(publicPlaceId)).data("/id").asLong();
+
+		assertThat(newPlaceId).isNotEqualTo(placeId);
+	}
+
+	@Test
+	void 후보지_지우기는_뷰어가_403이고_남과_다른_회의실과_지운_곳은_404다() throws Exception {
+		long version = version();
+
+		deletePlace(minsu, placeId).fails(403, "FORBIDDEN");
+		deletePlace(jisu, placeId).fails(404, "NOT_FOUND");
+		deletePlace(younghee, jisuPlaceId).fails(404, "NOT_FOUND");
+		assertThat(version()).isEqualTo(version);
+
+		deletePlace(younghee, placeId).data("");
+		deletePlace(younghee, placeId).fails(404, "NOT_FOUND");
+		assertThat(version()).isEqualTo(version + 1);
+	}
+
+	@Test
+	void 두_사람이_동시에_같은_후보지를_지우면_한_번만_지워진다() throws Exception {
+		add(1, null).data("");
+		List<Callable<Integer>> requests = List.of(() -> deletePlace(younghee, placeId).status(),
+				() -> deletePlace(chulsoo, placeId).status());
+
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+			for (Future<Integer> status : pool.invokeAll(requests)) {
+				statuses.add(status.get());
+			}
+		}
+
+		assertThat(statuses).containsExactlyInAnyOrder(200, 404);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM deletions WHERE room_id = ?", Integer.class, roomId))
+				.isEqualTo(1);
+	}
+
+	private Result deletePlace(long userId, long place) throws Exception {
+		return api.delete(userId, "/api/rooms/" + roomId + "/places/" + place);
+	}
+
+	private long addOther(long place, int day) throws Exception {
+		return api.post(younghee, "/api/rooms/" + roomId + "/plan-items", body(place, day, null)).data("/id").asLong();
+	}
+
 	private Result edit(long itemId, String body) throws Exception {
 		return edit(younghee, itemId, body);
 	}

@@ -19,6 +19,9 @@ public interface ItineraryRepository {
 	/** 삭제 기록을 달아 숨긴다. 되돌릴 때 쓰도록 날과 순서는 그대로 둔다. */
 	void hide(long itemId, long deletionId, Instant now);
 
+	/** 그 후보지의 항목을 같은 삭제 기록으로 숨긴다. 전에 뺀 항목의 기록은 바꾸지 않는다. */
+	void hideByPlace(long placeId, long deletionId, Instant now);
+
 	/** 일차와 그 안의 순서대로. 날짜 미정 칸은 맨 뒤다. */
 	List<PlanItem> findAllByRoomId(long roomId);
 }

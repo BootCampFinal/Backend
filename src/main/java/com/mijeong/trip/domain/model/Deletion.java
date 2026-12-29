@@ -7,6 +7,10 @@ import org.jspecify.annotations.Nullable;
 public record Deletion(@Nullable Long id, long roomId, long userId, DeletionTarget target, long targetId,
 		Instant createdAt) {
 
+	public static Deletion ofPlace(long roomId, long userId, long placeId, Instant now) {
+		return new Deletion(null, roomId, userId, DeletionTarget.PLACE, placeId, now);
+	}
+
 	public static Deletion ofPlanItem(long roomId, long userId, long itemId, Instant now) {
 		return new Deletion(null, roomId, userId, DeletionTarget.PLAN_ITEM, itemId, now);
 	}
