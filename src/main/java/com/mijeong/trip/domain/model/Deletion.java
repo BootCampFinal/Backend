@@ -14,4 +14,8 @@ public record Deletion(@Nullable Long id, long roomId, long userId, DeletionTarg
 	public static Deletion ofPlanItem(long roomId, long userId, long itemId, Instant now) {
 		return new Deletion(null, roomId, userId, DeletionTarget.PLAN_ITEM, itemId, now);
 	}
+
+	public static Deletion ofFolder(long roomId, long userId, long folderId, Instant now) {
+		return new Deletion(null, roomId, userId, DeletionTarget.FOLDER, folderId, now);
+	}
 }

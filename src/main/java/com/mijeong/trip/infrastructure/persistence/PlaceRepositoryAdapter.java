@@ -39,4 +39,9 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	public Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds) {
 		return places.findAddedPublicPlaceIds(roomId, publicPlaceIds);
 	}
+
+	@Override
+	public void moveFolder(long fromFolderId, long toFolderId, Instant now) {
+		places.moveFolder(fromFolderId, toFolderId, now);
+	}
 }

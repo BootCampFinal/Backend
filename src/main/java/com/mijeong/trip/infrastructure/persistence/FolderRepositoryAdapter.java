@@ -2,6 +2,7 @@ package com.mijeong.trip.infrastructure.persistence;
 
 import com.mijeong.trip.domain.model.Folder;
 import com.mijeong.trip.domain.repository.FolderRepository;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -20,6 +21,11 @@ class FolderRepositoryAdapter implements FolderRepository {
 	@Override
 	public void rename(Folder folder) {
 		folders.rename(folder.id(), folder.name(), folder.updatedAt());
+	}
+
+	@Override
+	public void hide(long folderId, long deletionId, Instant now) {
+		folders.hide(folderId, deletionId, now);
 	}
 
 	@Override
