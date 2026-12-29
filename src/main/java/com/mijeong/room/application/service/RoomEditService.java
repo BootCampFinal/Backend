@@ -24,10 +24,11 @@ class RoomEditService implements RoomEditUseCase {
 	private final Clock clock;
 
 	@Override
-	public void lockForEdit(long roomId, long userId) {
+	public int lockForEdit(long roomId, long userId) {
 		// 기다리는 동안 권한이 바뀔 수 있으므로 잠근 다음에 확인한다
 		roomRepository.lock(roomId);
 		roomAccess.requireEditor(roomId, userId);
+		return roomRepository.findById(roomId).orElseThrow().getInfo().tripDays();
 	}
 
 	@Override

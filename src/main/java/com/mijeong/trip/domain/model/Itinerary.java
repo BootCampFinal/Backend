@@ -1,0 +1,93 @@
+package com.mijeong.trip.domain.model;
+
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.ErrorCode;
+import com.mijeong.global.error.FieldError;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/** 회의실의 일정 전체. 날마다, 그리고 날짜 미정 칸에서도 순서가 0부터 빈틈없이 이어지게 한다. */
+public class Itinerary {
+
+	private final long roomId;
+	/** 시작일을 포함한 여행 일수. 날짜를 정하지 않았으면 0. */
+	private final int tripDays;
+	/** 같은 날의 항목은 순서대로 들어 있다. */
+	private final List<PlanItem> items;
+
+	/** @param items 같은 날의 항목은 순서대로 있어야 한다 */
+	public Itinerary(long roomId, int tripDays, List<PlanItem> items) {
+		this.roomId = roomId;
+		this.tripDays = tripDays;
+		this.items = List.copyOf(items);
+	}
+
+	/** 후보지를 담는다. 같은 날에 같은 후보지를 여러 번 담을 수 있다 (T-37). */
+	public Change add(long placeId, @Nullable Integer dayNumber, @Nullable Long beforeItemId, long userId,
+			Instant now) {
+		checkDay(dayNumber);
+		PlanItem added = new PlanItem(null, roomId, placeId, dayNumber, 0, userId, now, now);
+		return arrange(added, dayNumber, beforeItemId, now);
+	}
+
+	/** 순서와 날짜를 바꾼다. 이 회의실에 없는 항목이면 NOT_FOUND를 던진다. */
+	public Change move(long itemId, @Nullable Integer dayNumber, @Nullable Long beforeItemId, Instant now) {
+		checkDay(dayNumber);
+		PlanItem moving = items.stream().filter(item -> item.id() == itemId).findFirst()
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (Objects.equals(beforeItemId, moving.id()) && Objects.equals(dayNumber, moving.dayNumber())) {
+			// 자기 자신 앞은 지금 자리다 (T-68)
+			return new Change(moving, List.of());
+		}
+		return arrange(moving, dayNumber, beforeItemId, now);
+	}
+
+	/** 앞에 놓을 항목이 그날에 없으면 맨 끝에 놓는다 (T-39, T-67). */
+	private Change arrange(PlanItem target, @Nullable Integer dayNumber, @Nullable Long beforeItemId, Instant now) {
+		List<PlanItem> arrived = itemsOf(dayNumber, target);
+		int index = 0;
+		while (index < arrived.size() && !arrived.get(index).id().equals(beforeItemId)) {
+			index++;
+		}
+		arrived.add(index, target);
+
+		List<PlanItem> changed = new ArrayList<>();
+		if (target.id() != null && !Objects.equals(dayNumber, target.dayNumber())) {
+			renumber(itemsOf(target.dayNumber(), target), target.dayNumber(), now, changed);
+		}
+		renumber(arrived, dayNumber, now, changed);
+		// 새 항목은 번호가 없으므로 따로 돌려준다
+		changed.removeIf(item -> item.id() == null);
+		return new Change(target.placeAt(dayNumber, index, now), changed);
+	}
+
+	private List<PlanItem> itemsOf(@Nullable Integer dayNumber, PlanItem except) {
+		return new ArrayList<>(items.stream()
+				.filter(item -> item != except && Objects.equals(item.dayNumber(), dayNumber)).toList());
+	}
+
+	private static void renumber(List<PlanItem> day, @Nullable Integer dayNumber, Instant now, List<PlanItem> changed) {
+		for (int position = 0; position < day.size(); position++) {
+			PlanItem item = day.get(position);
+			if (item.position() != position || !Objects.equals(item.dayNumber(), dayNumber)) {
+				changed.add(item.placeAt(dayNumber, position, now));
+			}
+		}
+	}
+
+	private void checkDay(@Nullable Integer dayNumber) {
+		if (dayNumber != null && (dayNumber < 1 || dayNumber > tripDays)) {
+			throw BusinessException.invalidInput(List.of(new FieldError("dayNumber", "여행 기간 안의 날을 골라 주세요.")));
+		}
+	}
+
+	/**
+	 * @param item 담거나 옮긴 항목
+	 * @param moved 날이나 순서가 바뀐, 이미 저장된 항목
+	 */
+	public record Change(PlanItem item, List<PlanItem> moved) {
+	}
+}

@@ -10,6 +10,8 @@ interface SpringDataPlaceRepository extends JpaRepository<PlaceJpaEntity, Long> 
 
 	List<PlaceJpaEntity> findByRoomIdAndDeletionIdIsNullOrderById(long roomId);
 
+	boolean existsByIdAndRoomIdAndDeletionIdIsNull(long id, long roomId);
+
 	@Query("""
 			SELECT p.publicPlaceId FROM PlaceJpaEntity p
 			WHERE p.roomId = :roomId AND p.deletionId IS NULL AND p.publicPlaceId IN :publicPlaceIds""")

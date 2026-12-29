@@ -1,0 +1,20 @@
+package com.mijeong.trip.infrastructure.persistence;
+
+import java.time.Instant;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+interface SpringDataPlanItemRepository extends JpaRepository<PlanItemJpaEntity, Long> {
+
+	@Query("""
+			SELECT i FROM PlanItemJpaEntity i WHERE i.roomId = :roomId AND i.deletionId IS NULL
+			ORDER BY i.dayNumber NULLS LAST, i.position, i.id""")
+	List<PlanItemJpaEntity> findVisible(long roomId);
+
+	@Modifying
+	@Query("UPDATE PlanItemJpaEntity i SET i.dayNumber = :dayNumber, i.position = :position, i.updatedAt = :now WHERE i.id = :id")
+	void updatePosition(long id, @Nullable Integer dayNumber, int position, Instant now);
+}
