@@ -45,6 +45,11 @@ class RoomQueryService implements RoomQueryUseCase {
 	}
 
 	@Override
+	public long getMemberId(long roomId, long userId) {
+		return roomAccess.requireMember(roomId, userId).id();
+	}
+
+	@Override
 	public RoomDetailView getDetail(long roomId, long userId) {
 		RoomMember me = roomAccess.requireMember(roomId, userId);
 		Room room = getRoom(roomId);

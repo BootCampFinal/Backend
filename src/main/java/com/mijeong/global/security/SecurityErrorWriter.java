@@ -11,14 +11,14 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 필터에서 막힌 요청(로그인 안 함, CSRF)에도 같은 모양의 오류를 돌려준다. */
+/** Controller에 닿기 전에 막힌 요청(로그인 안 함, CSRF, WebSocket 연결)에도 같은 모양의 오류를 돌려준다. */
 @Component
 @RequiredArgsConstructor
-class SecurityErrorWriter {
+public class SecurityErrorWriter {
 
 	private final JsonMapper jsonMapper;
 
-	void write(HttpServletResponse response, ErrorCode code) throws IOException {
+	public void write(HttpServletResponse response, ErrorCode code) throws IOException {
 		response.setStatus(code.getStatus());
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.setCharacterEncoding(StandardCharsets.UTF_8.name());

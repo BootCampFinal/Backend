@@ -36,3 +36,7 @@ springdoc:
   api-docs:
     # API 문서(/v3/api-docs). 배포한 서버에서 열리지 않게 꺼 둔다. 개발할 때만 환경변수 SPRINGDOC_APIDOCS_ENABLED=true로 켠다
     enabled: false
+
+mijeong:
+  # WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다
+  frontend-origins: ${FRONTEND_ORIGINS:http://localhost:3000}
