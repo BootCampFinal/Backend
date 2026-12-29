@@ -33,4 +33,9 @@ class FolderRepositoryAdapter implements FolderRepository {
 		return folders.findByRoomIdAndDeletionIdIsNullOrderById(roomId).stream().map(FolderJpaEntity::toDomain)
 				.toList();
 	}
+
+	@Override
+	public void deleteAllByRoomId(long roomId) {
+		folders.deleteAllByRoomId(roomId);
+	}
 }

@@ -7,6 +7,7 @@ import com.mijeong.room.application.usecase.RoomCreatedView;
 import com.mijeong.room.application.usecase.RoomEditedView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
 import com.mijeong.room.presentation.request.CreateRoomRequest;
+import com.mijeong.room.presentation.request.DeleteRoomRequest;
 import com.mijeong.room.presentation.request.EditRoomRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -45,5 +46,13 @@ class RoomController {
 	ApiResponse<RoomEditedView> editRoom(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
 			@RequestBody EditRoomRequest body) {
 		return ApiResponse.ok(roomCommandUseCase.editRoom(body.toCommand(userId, roomId)));
+	}
+
+	/** API-10. 권한(403)을 입력(400)보다 먼저 확인하려고 {@code @Valid}를 쓰지 않는다. */
+	@PostMapping("/{roomId}/delete")
+	ApiResponse<Void> deleteRoom(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
+			@RequestBody DeleteRoomRequest body) {
+		roomCommandUseCase.deleteRoom(roomId, userId, body.name());
+		return ApiResponse.ok();
 	}
 }

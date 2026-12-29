@@ -20,4 +20,9 @@ class DeletionRepositoryAdapter implements DeletionRepository {
 	public void addMovedPlaces(long deletionId, long folderId) {
 		deletions.addMovedPlaces(deletionId, folderId);
 	}
+
+	@Override
+	public void deleteAllByRoomId(long roomId) {
+		deletions.deleteAllByRoomId(roomId);
+	}
 }

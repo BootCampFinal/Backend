@@ -13,4 +13,8 @@ interface SpringDataDeletionRepository extends JpaRepository<DeletionJpaEntity, 
 			SELECT :deletionId, id FROM places WHERE folder_id = :folderId AND deletion_id IS NULL""",
 			nativeQuery = true)
 	void addMovedPlaces(long deletionId, long folderId);
+
+	@Modifying
+	@Query("DELETE FROM DeletionJpaEntity d WHERE d.roomId = :roomId")
+	void deleteAllByRoomId(long roomId);
 }

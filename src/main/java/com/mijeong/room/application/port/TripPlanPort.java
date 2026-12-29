@@ -8,4 +8,7 @@ public interface TripPlanPort {
 
 	/** tripDays일차보다 뒤의 일정을 날짜 미정 칸 끝으로 옮기고 옮긴 수를 돌려준다. 0이면 모든 날의 일정을 옮긴다. */
 	int moveItemsAfter(long roomId, int tripDays);
+
+	/** 그 회의실의 여행 계획 자료를 숨긴 것까지 모두 지운다. 회의실을 지우기 전에 부른다 (P-04). */
+	void deleteAll(long roomId);
 }

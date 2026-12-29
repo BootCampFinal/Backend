@@ -309,6 +309,48 @@ class RoomSocketTest {
 	}
 
 	@Test
+	void 회의실을_지우면_그_회의실의_창만_모두_끊기고_다시_연결하면_404다() throws Exception {
+		long otherRoom = createRoom(jisu);
+		Screen owner = open(younghee, roomId);
+		Screen viewer = open(chulsoo, roomId);
+		Screen other = open(jisu, otherRoom);
+		viewer.waitsFor(1, younghee, chulsoo);
+		other.waitsFor(1, jisu);
+
+		deleteRoom();
+
+		assertThat(owner.closed.get(1, SECONDS)).isEqualTo(1008);
+		assertThat(viewer.closed.get(1, SECONDS)).isEqualTo(1008);
+		assertThat(other.closed).isNotDone();
+		assertRefused(chulsoo, roomId, FRONTEND, 404, "NOT_FOUND");
+	}
+
+	@Test
+	void 연결하는_도중에_회의실을_지워도_연결이_남지_않는다() throws Exception {
+		// 아직 있을 때 버전을 읽고, 알리기 전에 지워진다
+		doAnswer(call -> {
+			Object old = call.callRealMethod();
+			deleteRoom();
+			return old;
+		}).when(roomPort).getVersion(anyLong(), anyLong());
+
+		Screen screen = open(chulsoo, roomId);
+
+		assertThat(screen.closed.get(1, SECONDS)).isEqualTo(1008);
+		assertThat(screen.signals).isEmpty();
+	}
+
+	@Test
+	void 연결을_끊지_못해도_회의실_지우기는_성공한다() throws Exception {
+		open(chulsoo, roomId).waitsFor(1, chulsoo);
+		doThrow(new IllegalStateException("끊기 실패")).when(signalPort).disconnect(ArgumentMatchers.any());
+
+		deleteRoom();
+
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rooms WHERE id = ?", Integer.class, roomId)).isZero();
+	}
+
+	@Test
 	void t43_바뀐_것이_없어도_상태_조회에_접속자가_있다() throws Exception {
 		open(chulsoo, roomId).waitsFor(1, chulsoo);
 
@@ -420,6 +462,11 @@ class RoomSocketTest {
 	private long changeLinkRole(String role) throws Exception {
 		return api.patch(younghee, "/api/rooms/" + roomId + "/link-role", "{\"role\": \"" + role + "\"}")
 				.data("/version").asLong();
+	}
+
+	private void deleteRoom() throws Exception {
+		String name = jdbc.queryForObject("SELECT name FROM rooms WHERE id = ?", String.class, roomId);
+		api.post(younghee, "/api/rooms/" + roomId + "/delete", "{\"name\": \"" + name + "\"}").data("");
 	}
 
 	private void removeChulsoo() throws Exception {

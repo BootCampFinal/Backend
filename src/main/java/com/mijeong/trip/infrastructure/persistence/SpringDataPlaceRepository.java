@@ -45,4 +45,8 @@ interface SpringDataPlaceRepository extends JpaRepository<PlaceJpaEntity, Long> 
 	@Modifying
 	@Query("UPDATE PlaceJpaEntity p SET p.deletionId = :deletionId, p.updatedAt = :now WHERE p.id = :id")
 	void hide(long id, long deletionId, Instant now);
+
+	@Modifying
+	@Query("DELETE FROM PlaceJpaEntity p WHERE p.roomId = :roomId")
+	void deleteAllByRoomId(long roomId);
 }

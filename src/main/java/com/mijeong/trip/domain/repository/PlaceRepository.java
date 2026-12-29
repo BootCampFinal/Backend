@@ -36,4 +36,7 @@ public interface PlaceRepository {
 
 	/** 태그를 바꾼다. 태그를 지울 수 있도록 숨긴 후보지까지 모두 바꾼다 (T-63). */
 	void changeTag(long fromTagId, long toTagId, Instant now);
+
+	/** 숨긴 것까지 정말로 지운다. 회의실을 지울 때만 쓴다. */
+	void deleteAllByRoomId(long roomId);
 }
