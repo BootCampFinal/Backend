@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** 회의실 하나에 지금 연결된 화면들. 한 사람이 창을 여러 개 열 수 있다. */
 public class RoomPresence {
@@ -18,6 +19,14 @@ public class RoomPresence {
 
 	public void leave(String connectionId) {
 		memberIds.remove(connectionId);
+	}
+
+	/** 이 일행의 연결을 모두 빼고, 뺀 연결을 돌려준다. */
+	public Set<String> leaveAll(long memberId) {
+		Set<String> left = memberIds.entrySet().stream().filter(entry -> entry.getValue() == memberId)
+				.map(Map.Entry::getKey).collect(Collectors.toSet());
+		left.forEach(memberIds::remove);
+		return left;
 	}
 
 	/** 모두에게 마지막으로 알린 뒤 접속한 사람이 바뀌었는가. 같은 사람의 창만 늘거나 줄면 바뀐 것이 아니다 (T-80). */

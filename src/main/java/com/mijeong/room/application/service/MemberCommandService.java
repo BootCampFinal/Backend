@@ -7,18 +7,23 @@ import com.mijeong.room.application.command.ChangeMemberRoleCommand;
 import com.mijeong.room.application.command.DecideEditRequestCommand;
 import com.mijeong.room.application.usecase.EditRequestChangedView;
 import com.mijeong.room.application.usecase.MemberCommandUseCase;
+import com.mijeong.room.application.usecase.MemberRemovedView;
 import com.mijeong.room.application.usecase.MemberRoleChangedView;
 import com.mijeong.room.application.usecase.RoomEditUseCase;
+import com.mijeong.room.domain.event.MemberLeftEvent;
 import com.mijeong.room.domain.model.EditRequest;
+import com.mijeong.room.domain.model.Invite;
 import com.mijeong.room.domain.model.RoomMember;
 import com.mijeong.room.domain.model.RoomRole;
 import com.mijeong.room.domain.repository.EditRequestRepository;
+import com.mijeong.room.domain.repository.InviteRepository;
 import com.mijeong.room.domain.repository.RoomMemberRepository;
 import com.mijeong.room.domain.repository.RoomRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,8 +36,10 @@ class MemberCommandService implements MemberCommandUseCase {
 	private final RoomRepository roomRepository;
 	private final RoomMemberRepository roomMemberRepository;
 	private final EditRequestRepository editRequestRepository;
+	private final InviteRepository inviteRepository;
 	private final RoomAccess roomAccess;
 	private final RoomEditUseCase roomEditUseCase;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	@Override
@@ -87,6 +94,28 @@ class MemberCommandService implements MemberCommandUseCase {
 					.ifPresent(request -> editRequestRepository.update(request.decide(true, now)));
 		}
 		return new MemberRoleChangedView(command.memberId(), roomEditUseCase.raiseVersion(roomId));
+	}
+
+	@Override
+	public MemberRemovedView remove(long roomId, long userId, long memberId) {
+		roomRepository.lock(roomId);
+		roomAccess.requireOwner(roomId, userId);
+		RoomMember member = roomMemberRepository.findById(roomId, memberId)
+				.orElseThrow(MemberCommandService::notFound);
+		member.requireRemovable();
+		Instant now = clock.instant();
+		roomMemberRepository.remove(member, now);
+		finishLeaving(roomId, memberId, now);
+		// 전 링크로 다시 들어오지 못하게 만료 전이라도 바꾼다 (P-06, T-20)
+		inviteRepository.replace(Invite.create(roomId, now));
+		return new MemberRemovedView(memberId, roomEditUseCase.raiseVersion(roomId));
+	}
+
+	/** 기다리던 요청을 취소하고 (P-07) 떠났다고 알린다. 떠난 사람에게 새 버전이 가지 않게 버전을 올리기 전에 부른다. */
+	private void finishLeaving(long roomId, long memberId, Instant now) {
+		editRequestRepository.findPending(roomId, memberId)
+				.ifPresent(request -> editRequestRepository.update(request.cancel(now)));
+		events.publishEvent(new MemberLeftEvent(roomId, memberId));
 	}
 
 	private static BusinessException notFound() {

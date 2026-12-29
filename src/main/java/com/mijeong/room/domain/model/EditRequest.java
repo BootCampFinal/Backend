@@ -26,6 +26,11 @@ public record EditRequest(@Nullable Long id, long roomId, long memberId, EditReq
 				createdAt, now);
 	}
 
+	/** 기다리던 사람이 회의실에 더 없다. 거절한 것과 구분한다. */
+	public EditRequest cancel(Instant now) {
+		return new EditRequest(id, roomId, memberId, EditRequestStatus.CANCELED, createdAt, now);
+	}
+
 	public static BusinessException alreadyDecided() {
 		return new BusinessException(ErrorCode.CONFLICT, "이미 끝난 요청입니다.");
 	}

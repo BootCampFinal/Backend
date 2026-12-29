@@ -39,12 +39,17 @@ class SocketConnection {
 	synchronized void checkAlive() {
 		if (!answered) {
 			// 닫는 일도 상대를 기다릴 수 있어 따로 한다
-			executor.execute(this::close);
+			executor.execute(() -> close(CloseStatus.SESSION_NOT_RELIABLE));
 			return;
 		}
 		answered = false;
 		pingWaiting = true;
 		startSending();
+	}
+
+	/** 회의실을 떠난 사람의 연결을 끊는다. */
+	void disconnect() {
+		executor.execute(() -> close(CloseStatus.POLICY_VIOLATION));
 	}
 
 	synchronized void onPong() {
@@ -66,7 +71,7 @@ class SocketConnection {
 		} catch (IOException | RuntimeException e) {
 			// 끊긴 연결에서는 늘 있는 일이다. 화면이 다시 연결한다
 			log.debug("신호를 보내지 못해 연결을 끊습니다", e);
-			close();
+			close(CloseStatus.SESSION_NOT_RELIABLE);
 		}
 	}
 
@@ -84,9 +89,9 @@ class SocketConnection {
 		return null;
 	}
 
-	private void close() {
+	private void close(CloseStatus status) {
 		try {
-			session.close(CloseStatus.SESSION_NOT_RELIABLE);
+			session.close(status);
 		} catch (IOException | RuntimeException e) {
 			log.debug("연결을 닫지 못했습니다", e);
 		}

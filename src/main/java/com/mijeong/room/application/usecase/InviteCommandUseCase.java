@@ -5,6 +5,9 @@ import com.mijeong.room.application.command.JoinRoomCommand;
 
 public interface InviteCommandUseCase {
 
+	/** 새 링크 만들기 (API-13). 쓸 수 있는 링크가 있으면 CONFLICT를 던진다. 화면에 보이는 것이 바뀌지 않아 버전은 그대로다. */
+	InviteView createInvite(long roomId, long userId);
+
 	/** 링크로 들어온 사람의 권한 정하기 (API-14). 이미 들어온 사람의 권한은 그대로다. */
 	LinkRoleChangedView changeLinkRole(ChangeLinkRoleCommand command);
 

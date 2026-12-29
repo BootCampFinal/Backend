@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -209,6 +210,72 @@ class RoomSocketTest {
 	}
 
 	@Test
+	void x16_내보내면_그_사람의_창만_모두_끊기고_다시_연결하면_404다() throws Exception {
+		Screen owner = open(younghee, roomId);
+		Screen first = open(chulsoo, roomId);
+		Screen second = open(chulsoo, roomId);
+		owner.waitsFor(1, younghee, chulsoo);
+		second.waitsFor(1, younghee, chulsoo);
+
+		removeChulsoo();
+
+		assertThat(first.closed.get(1, SECONDS)).isEqualTo(1008);
+		assertThat(second.closed.get(1, SECONDS)).isEqualTo(1008);
+		owner.waitsFor(2, younghee);
+		// 새 버전은 떠난 사람에게 가지 않는다
+		second.hearsNothing();
+		assertThat(online(younghee)).containsExactly(memberId(younghee));
+		assertThat(owner.closed).isNotDone();
+		assertRefused(chulsoo, roomId, FRONTEND, 404, "NOT_FOUND");
+	}
+
+	@Test
+	void x16_연결하는_도중에_내보내도_연결이_남지_않는다() throws Exception {
+		Screen owner = open(younghee, roomId);
+		owner.waitsFor(1, younghee);
+		// 아직 일행일 때 버전을 읽고, 알리기 전에 내보내진다
+		doAnswer(call -> {
+			Object old = call.callRealMethod();
+			removeChulsoo();
+			return old;
+		}).when(roomPort).getVersion(anyLong(), anyLong());
+
+		Screen screen = open(chulsoo, roomId);
+
+		assertThat(screen.closed.get(1, SECONDS)).isEqualTo(1008);
+		assertThat(screen.signals).isEmpty();
+		owner.waitsFor(2, younghee);
+		assertThat(online(younghee)).containsExactly(memberId(younghee));
+	}
+
+	@Test
+	void x16_연결을_허락받은_직후에_내보내도_연결이_남지_않는다() throws Exception {
+		// 목록에 오르기 전에 내보내져, 끊을 연결을 찾지 못한다
+		doAnswer(call -> {
+			Object memberId = call.callRealMethod();
+			removeChulsoo();
+			return memberId;
+		}).when(roomPort).getMemberId(anyLong(), anyLong());
+
+		Screen screen = open(chulsoo, roomId);
+
+		assertThat(screen.closed.get(1, SECONDS)).isNotNull();
+		assertThat(screen.signals).isEmpty();
+		assertThat(online(younghee)).isEmpty();
+	}
+
+	@Test
+	void 연결을_끊지_못해도_내보내기는_성공한다() throws Exception {
+		open(chulsoo, roomId).waitsFor(1, chulsoo);
+		doThrow(new IllegalStateException("끊기 실패")).when(signalPort).disconnect(ArgumentMatchers.any());
+
+		removeChulsoo();
+
+		assertThat(jdbc.queryForObject("SELECT status FROM room_members WHERE id = ?", String.class,
+				memberId(chulsoo))).isEqualTo("REMOVED");
+	}
+
+	@Test
 	void t43_바뀐_것이_없어도_상태_조회에_접속자가_있다() throws Exception {
 		open(chulsoo, roomId).waitsFor(1, chulsoo);
 
@@ -322,6 +389,10 @@ class RoomSocketTest {
 				.data("/version").asLong();
 	}
 
+	private void removeChulsoo() throws Exception {
+		api.delete(younghee, "/api/rooms/" + roomId + "/members/" + memberId(chulsoo)).data("");
+	}
+
 	private List<Long> online(long userId) throws Exception {
 		List<Long> ids = new ArrayList<>();
 		api.get(userId, "/api/rooms/" + roomId + "/state").data("/onlineMemberIds").forEach(id -> ids.add(id.asLong()));
@@ -392,6 +463,8 @@ class RoomSocketTest {
 
 		private final BlockingQueue<JsonNode> signals = new LinkedBlockingQueue<>();
 		private final StringBuilder text = new StringBuilder();
+		/** 서버가 끊은 까닭의 번호. */
+		private final CompletableFuture<Integer> closed = new CompletableFuture<>();
 		private WebSocket socket;
 
 		@Override
@@ -402,6 +475,12 @@ class RoomSocketTest {
 				text.setLength(0);
 			}
 			webSocket.request(1);
+			return null;
+		}
+
+		@Override
+		public @Nullable CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+			closed.complete(statusCode);
 			return null;
 		}
 

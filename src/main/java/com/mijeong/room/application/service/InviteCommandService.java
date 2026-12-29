@@ -5,6 +5,7 @@ import com.mijeong.global.error.ErrorCode;
 import com.mijeong.room.application.command.ChangeLinkRoleCommand;
 import com.mijeong.room.application.command.JoinRoomCommand;
 import com.mijeong.room.application.usecase.InviteCommandUseCase;
+import com.mijeong.room.application.usecase.InviteView;
 import com.mijeong.room.application.usecase.JoinedRoomView;
 import com.mijeong.room.application.usecase.LinkRoleChangedView;
 import com.mijeong.room.application.usecase.RoomEditUseCase;
@@ -31,6 +32,19 @@ class InviteCommandService implements InviteCommandUseCase {
 	private final RoomAccess roomAccess;
 	private final RoomEditUseCase roomEditUseCase;
 	private final Clock clock;
+
+	@Override
+	public InviteView createInvite(long roomId, long userId) {
+		roomRepository.lock(roomId);
+		roomAccess.requireOwner(roomId, userId);
+		Instant now = clock.instant();
+		if (inviteRepository.findLatest(roomId).filter(invite -> invite.isUsable(now)).isPresent()) {
+			throw new BusinessException(ErrorCode.CONFLICT, "지금 링크를 아직 쓸 수 있습니다.");
+		}
+		Invite invite = Invite.create(roomId, now);
+		inviteRepository.replace(invite);
+		return new InviteView(invite.code(), false, getRoom(roomId).getLinkRole().name());
+	}
 
 	@Override
 	public LinkRoleChangedView changeLinkRole(ChangeLinkRoleCommand command) {

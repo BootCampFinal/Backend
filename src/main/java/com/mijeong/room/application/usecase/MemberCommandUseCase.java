@@ -13,4 +13,7 @@ public interface MemberCommandUseCase {
 
 	/** 일행 권한 바꾸기 (API-19). 방장 자신이면 CONFLICT를 던진다. 답을 기다리던 요청은 편집자가 되면 허용으로 끝난다. */
 	MemberRoleChangedView changeRole(ChangeMemberRoleCommand command);
+
+	/** 내보내기 (API-20). 초대 링크도 새것으로 바뀐다. 방장 자신이면 CONFLICT, 이미 없는 일행이면 NOT_FOUND를 던진다. */
+	MemberRemovedView remove(long roomId, long userId, long memberId);
 }
