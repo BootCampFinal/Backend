@@ -34,6 +34,12 @@ class InviteController {
 		return ApiResponse.ok(inviteQueryUseCase.getInvite(roomId, userId));
 	}
 
+	/** API-13 */
+	@PostMapping("/rooms/{roomId}/invite")
+	ApiResponse<InviteView> createInvite(@AuthenticationPrincipal Long userId, @PathVariable long roomId) {
+		return ApiResponse.ok(inviteCommandUseCase.createInvite(roomId, userId));
+	}
+
 	/** API-14. 권한(403)을 입력(400)보다 먼저 확인하려고 여기서는 {@code @Valid}를 쓰지 않는다. 값은 RoomRole이 본다. */
 	@PatchMapping("/rooms/{roomId}/link-role")
 	ApiResponse<LinkRoleChangedView> changeLinkRole(@AuthenticationPrincipal Long userId, @PathVariable long roomId,

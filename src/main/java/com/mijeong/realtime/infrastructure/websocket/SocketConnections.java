@@ -51,6 +51,16 @@ class SocketConnections implements SignalPort {
 		}
 	}
 
+	@Override
+	public void disconnect(Collection<String> connectionIds) {
+		for (String id : connectionIds) {
+			SocketConnection connection = connections.get(id);
+			if (connection != null) {
+				connection.disconnect();
+			}
+		}
+	}
+
 	/** 창을 닫았다는 소식 없이 끊긴 연결(인터넷 끊김, 노트북 덮음)을 찾아낸다. */
 	@Scheduled(fixedRate = 30_000)
 	void checkAlive() {

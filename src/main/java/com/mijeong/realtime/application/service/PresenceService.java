@@ -49,7 +49,8 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 
 	private synchronized void greet(EnterRoomCommand command, long version) {
 		RoomPresence room = rooms.get(command.roomId());
-		if (room == null) {
+		// 버전을 읽는 사이에 닫혔거나 내보내졌으면 알리지 않는다
+		if (room == null || !room.connectionIds().contains(command.connectionId())) {
 			return;
 		}
 		room.raiseVersion(version);
@@ -67,6 +68,21 @@ class PresenceService implements PresenceCommandUseCase, PresenceQueryUseCase {
 			return;
 		}
 		room.leave(connectionId);
+		afterLeaving(roomId, room);
+	}
+
+	@Override
+	public synchronized void disconnect(long roomId, long memberId) {
+		RoomPresence room = rooms.get(roomId);
+		if (room == null) {
+			return;
+		}
+		// 여기 아직 없는 연결은 이제 버전을 읽다가 일행이 아니라서 끊긴다
+		signalPort.disconnect(room.leaveAll(memberId));
+		afterLeaving(roomId, room);
+	}
+
+	private void afterLeaving(long roomId, RoomPresence room) {
 		if (room.connectionIds().isEmpty()) {
 			rooms.remove(roomId);
 		} else if (room.hasUnannouncedChange()) {

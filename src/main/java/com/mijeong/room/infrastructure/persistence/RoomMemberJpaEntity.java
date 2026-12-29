@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 class RoomMemberJpaEntity {
 
 	static final String ACTIVE = "ACTIVE";
+	private static final String REMOVED = "REMOVED";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,6 +50,11 @@ class RoomMemberJpaEntity {
 
 	void changeRole(RoomMember member) {
 		role = member.role().name();
+	}
+
+	void remove(Instant now) {
+		status = REMOVED;
+		endedAt = now;
 	}
 
 	RoomMember toDomain() {

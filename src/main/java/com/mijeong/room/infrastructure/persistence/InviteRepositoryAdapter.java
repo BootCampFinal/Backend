@@ -18,6 +18,12 @@ class InviteRepositoryAdapter implements InviteRepository {
 	}
 
 	@Override
+	public void replace(Invite invite) {
+		invites.revokeAll(invite.roomId(), invite.createdAt());
+		add(invite);
+	}
+
+	@Override
 	public Optional<Long> findRoomId(String code) {
 		return invites.findRoomId(code);
 	}

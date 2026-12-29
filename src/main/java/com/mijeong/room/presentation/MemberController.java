@@ -3,11 +3,13 @@ package com.mijeong.room.presentation;
 import com.mijeong.global.response.ApiResponse;
 import com.mijeong.room.application.usecase.EditRequestChangedView;
 import com.mijeong.room.application.usecase.MemberCommandUseCase;
+import com.mijeong.room.application.usecase.MemberRemovedView;
 import com.mijeong.room.application.usecase.MemberRoleChangedView;
 import com.mijeong.room.presentation.request.ChangeMemberRoleRequest;
 import com.mijeong.room.presentation.request.DecideEditRequestRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,5 +43,12 @@ class MemberController {
 	ApiResponse<MemberRoleChangedView> changeRole(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
 			@PathVariable long memberId, @RequestBody ChangeMemberRoleRequest body) {
 		return ApiResponse.ok(memberCommandUseCase.changeRole(body.toCommand(roomId, userId, memberId)));
+	}
+
+	/** API-20 */
+	@DeleteMapping("/members/{memberId}")
+	ApiResponse<MemberRemovedView> remove(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
+			@PathVariable long memberId) {
+		return ApiResponse.ok(memberCommandUseCase.remove(roomId, userId, memberId));
 	}
 }

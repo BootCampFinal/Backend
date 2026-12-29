@@ -19,4 +19,10 @@ public record RoomMember(@Nullable Long id, long roomId, long userId, RoomRole r
 		}
 		return new RoomMember(id, roomId, userId, newRole, joinedAt);
 	}
+
+	public void requireRemovable() {
+		if (role == RoomRole.OWNER) {
+			throw new BusinessException(ErrorCode.CONFLICT, "방장은 내보낼 수 없습니다.");
+		}
+	}
 }

@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -273,6 +274,99 @@ class MemberApiTest {
 	}
 
 	@Test
+	void t20_내보내면_바로_볼_수_없고_전_링크로_다시_들어올_수_없다() throws Exception {
+		String oldCode = inviteCode();
+
+		Result removed = remove(younghee, minsu);
+
+		assertThat(removed.data("")).isEqualTo(
+				json.readTree("{\"id\": %d, \"version\": 2}".formatted(memberId(minsu))));
+		assertThat(version()).isEqualTo(2);
+		assertThat(jdbc.queryForMap("SELECT status, ended_at IS NOT NULL AS ended FROM room_members WHERE id = ?",
+				memberId(minsu))).containsEntry("status", "REMOVED").containsEntry("ended", 1L);
+		api.get(minsu, "/api/rooms/" + roomId + "/state").fails(404, "NOT_FOUND");
+		assertThat(api.get(minsu, "/api/rooms").data("/items")).isEmpty();
+		assertThat(api.get(younghee, "/api/rooms/" + roomId + "/state").data("/members")).hasSize(3);
+
+		String newCode = inviteCode();
+		assertThat(newCode).isNotEqualTo(oldCode);
+		join(minsu, oldCode).fails(410, "INVITE_EXPIRED");
+		join(jisu, oldCode).fails(410, "INVITE_EXPIRED");
+		// 계정을 막는 것은 아니라서 새 링크를 받으면 들어온다
+		join(minsu, newCode).data("/roomId");
+		assertThat(role(minsu)).isEqualTo("VIEWER");
+	}
+
+	@Test
+	void x07_내보낸_사람은_열어_둔_화면에서_고칠_수_없고_담은_일정과_닉네임은_남는다() throws Exception {
+		long placeId = addPlace(cheolsu);
+		long itemId = api.post(cheolsu, "/api/rooms/" + roomId + "/plan-items", "{\"placeId\": %d}".formatted(placeId))
+				.data("/id").asLong();
+
+		remove(younghee, cheolsu).data("");
+
+		api.patch(cheolsu, "/api/rooms/" + roomId + "/plan-items/" + itemId, "{\"memo\": \"몰래\"}")
+				.fails(404, "NOT_FOUND");
+		JsonNode state = api.get(younghee, "/api/rooms/" + roomId + "/state").data("");
+		assertThat(state.at("/places/0/createdByNickname").asString()).isEqualTo("철수");
+		assertThat(state.at("/planItems/0/createdByNickname").asString()).isEqualTo("철수");
+		assertThat(state.at("/planItems/0/memo").isNull()).isTrue();
+	}
+
+	@Test
+	void 내보낸_사람이_기다리던_요청은_취소되고_다시_들어와_요청할_수_있다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+		request(sujin).data("");
+
+		remove(younghee, minsu).data("");
+
+		assertThat(statuses(minsu)).containsExactly("CANCELED");
+		assertThat(decidedCount()).isOne();
+		assertThat(statuses(sujin)).containsExactly("PENDING");
+		assertThat(editRequests(younghee)).hasSize(1);
+		decide(younghee, requestId, ALLOW).fails(409, "CONFLICT");
+
+		join(minsu, inviteCode()).data("");
+		request(minsu).data("");
+		assertThat(statuses(minsu)).containsExactly("CANCELED", "PENDING");
+	}
+
+	@Test
+	void 방장_자신을_내보내면_409이고_링크도_그대로다() throws Exception {
+		String code = inviteCode();
+
+		remove(younghee, younghee).fails(409, "CONFLICT");
+
+		assertThat(inviteCode()).isEqualTo(code);
+		assertThat(version()).isOne();
+	}
+
+	@Test
+	void x04_방장이_아니면_내보낼_수_없고_없는_일행은_404다() throws Exception {
+		String code = inviteCode();
+		long jisuRoom = createRoom(jisu);
+		long jisuMember = jdbc.queryForObject("SELECT id FROM room_members WHERE room_id = ?", Long.class, jisuRoom);
+
+		remove(cheolsu, minsu).fails(403, "FORBIDDEN");
+		remove(minsu, minsu).fails(403, "FORBIDDEN");
+		remove(jisu, minsu).fails(404, "NOT_FOUND");
+		api.delete(younghee, "/api/rooms/" + roomId + "/members/" + jisuMember).fails(404, "NOT_FOUND");
+		assertThat(inviteCode()).isEqualTo(code);
+		assertThat(version()).isOne();
+		assertThat(api.get(younghee, "/api/rooms/" + roomId + "/state").data("/members")).hasSize(4);
+	}
+
+	@Test
+	void 동시에_두_번_내보내도_링크는_한_번만_바뀐다() throws Exception {
+		List<Result> results = releaseTogether(() -> remove(younghee, minsu), () -> remove(younghee, minsu));
+
+		assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 404);
+		assertThat(version()).isEqualTo(2);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM invites WHERE room_id = ?", Integer.class, roomId))
+				.isEqualTo(2);
+	}
+
+	@Test
 	void 로그인하지_않으면_401이다() throws Exception {
 		String room = "/api/rooms/" + roomId;
 		api.send(TestApi.withBody(MockMvcRequestBuilders.post(room + "/edit-requests"), "")).fails(401, "AUTH_REQUIRED");
@@ -280,6 +374,7 @@ class MemberApiTest {
 				.fails(401, "AUTH_REQUIRED");
 		api.send(TestApi.withBody(MockMvcRequestBuilders.patch(room + "/members/1"), EDITOR))
 				.fails(401, "AUTH_REQUIRED");
+		api.send(TestApi.withBody(MockMvcRequestBuilders.delete(room + "/members/1"), "")).fails(401, "AUTH_REQUIRED");
 	}
 
 	private long createRoom(long owner) throws Exception {
@@ -300,6 +395,25 @@ class MemberApiTest {
 
 	private Result changeRoleOf(long userId, long memberId, String body) throws Exception {
 		return api.patch(userId, "/api/rooms/" + roomId + "/members/" + memberId, body);
+	}
+
+	private Result remove(long userId, long targetUserId) throws Exception {
+		return api.delete(userId, "/api/rooms/" + roomId + "/members/" + memberId(targetUserId));
+	}
+
+	private String inviteCode() throws Exception {
+		return api.get(younghee, "/api/rooms/" + roomId + "/invite").data("/code").asString();
+	}
+
+	private Result join(long userId, String code) throws Exception {
+		return api.post(userId, "/api/invites/" + code + "/join", "");
+	}
+
+	private long addPlace(long userId) throws Exception {
+		String word = "곳" + UUID.randomUUID().toString().substring(0, 8);
+		long publicPlaceId = data.publicPlace(word, word, "제주시 1", "ETC", true);
+		return api.post(userId, "/api/rooms/" + roomId + "/places",
+				"{\"type\": \"PUBLIC\", \"publicPlaceId\": %d}".formatted(publicPlaceId)).data("/id").asLong();
 	}
 
 	private List<JsonNode> editRequests(long userId) throws Exception {

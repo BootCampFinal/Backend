@@ -120,6 +120,61 @@ class InviteApiTest {
 	}
 
 	@Test
+	void t19_쓸_수_있는_링크가_있으면_새로_만들_수_없다() throws Exception {
+		given(clock.instant()).willReturn(EXPIRES.minusSeconds(1));
+
+		createInvite(younghee).fails(409, "CONFLICT");
+
+		assertThat(invite(younghee).body.at("/data/code").asString()).isEqualTo(code);
+		assertThat(inviteCount()).isOne();
+	}
+
+	@Test
+	void 만료되면_방장이_새_링크를_만들고_전_링크는_막히며_버전은_그대로다() throws Exception {
+		given(clock.instant()).willReturn(EXPIRES);
+
+		Result created = createInvite(younghee);
+
+		String newCode = created.body.at("/data/code").asString();
+		assertThat(newCode).isNotEqualTo(code);
+		assertThat(created.body.at("/data")).isEqualTo(json.readTree(
+				"{\"code\": \"%s\", \"expired\": false, \"linkRole\": \"VIEWER\"}".formatted(newCode)));
+		assertThat(invite(younghee).body.at("/data")).isEqualTo(created.body.at("/data"));
+		assertThat(version()).isOne();
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM invites WHERE room_id = ? AND revoked_at IS NULL",
+				Integer.class, roomId)).isOne();
+		join(jisu, code).fails(410, "INVITE_EXPIRED");
+		assertThat(join(jisu, newCode).status).isEqualTo(200);
+	}
+
+	@Test
+	void 새_링크를_동시에_두_번_만들어도_하나만_생긴다() throws Exception {
+		given(clock.instant()).willReturn(EXPIRES);
+
+		List<Result> results = releaseTogether(() -> {
+		}, () -> createInvite(younghee), () -> createInvite(younghee));
+
+		assertThat(results).extracting(Result::status).containsExactlyInAnyOrder(200, 409);
+		assertThat(inviteCount()).isEqualTo(2);
+	}
+
+	@Test
+	void x04_방장이_아니면_새_링크를_만들_수_없다() throws Exception {
+		given(clock.instant()).willReturn(EXPIRES);
+		long editor = data.user("철수");
+		long viewer = data.user("민수");
+		data.join(roomId, editor, "EDITOR", "ACTIVE");
+		data.join(roomId, viewer, "VIEWER", "ACTIVE");
+
+		createInvite(editor).fails(403, "FORBIDDEN");
+		createInvite(viewer).fails(403, "FORBIDDEN");
+		createInvite(jisu).fails(404, "NOT_FOUND");
+		send(post("/api/rooms/" + roomId + "/invite").with(csrfToken())).fails(401, "AUTH_REQUIRED");
+
+		assertThat(inviteCount()).isOne();
+	}
+
+	@Test
 	void t17_7일이_되기_1초_전에는_뷰어로_들어오고_버전이_오른다() throws Exception {
 		Instant now = EXPIRES.minusSeconds(1);
 		given(clock.instant()).willReturn(now);
@@ -394,6 +449,10 @@ class InviteApiTest {
 		jdbc.update("UPDATE invites SET revoked_at = '2026-12-01' WHERE room_id = ?", roomId);
 	}
 
+	private int inviteCount() {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM invites WHERE room_id = ?", Integer.class, roomId);
+	}
+
 	private int memberCount() {
 		return jdbc.queryForObject("SELECT COUNT(*) FROM room_members WHERE room_id = ? AND status = 'ACTIVE'",
 				Integer.class, roomId);
@@ -414,6 +473,10 @@ class InviteApiTest {
 
 	private Result invite(long userId) throws Exception {
 		return send(get("/api/rooms/" + roomId + "/invite"), userId);
+	}
+
+	private Result createInvite(long userId) throws Exception {
+		return send(post("/api/rooms/" + roomId + "/invite").with(csrfToken()), userId);
 	}
 
 	private Result preview(String code, long userId) throws Exception {

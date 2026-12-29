@@ -4,6 +4,7 @@ import static com.mijeong.room.infrastructure.persistence.RoomMemberJpaEntity.AC
 
 import com.mijeong.room.domain.model.RoomMember;
 import com.mijeong.room.domain.repository.RoomMemberRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,11 @@ class RoomMemberRepositoryAdapter implements RoomMemberRepository {
 	@Override
 	public void updateRole(RoomMember member) {
 		members.findById(member.id()).orElseThrow().changeRole(member);
+	}
+
+	@Override
+	public void remove(RoomMember member, Instant now) {
+		members.findById(member.id()).orElseThrow().remove(now);
 	}
 
 	@Override

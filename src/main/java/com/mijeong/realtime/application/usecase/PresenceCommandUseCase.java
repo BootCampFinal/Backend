@@ -13,6 +13,9 @@ public interface PresenceCommandUseCase {
 	/** 접속이 끊긴다 (E-38). 이미 끊긴 연결이면 아무 일도 하지 않는다. */
 	void leave(long roomId, String connectionId);
 
+	/** 회의실을 떠난 일행이 연 창을 모두 끊고 남은 사람에게 알린다 (P-16). */
+	void disconnect(long roomId, long memberId);
+
 	/** 회의실의 모든 연결에 새 버전을 알린다 (P-15). */
 	void announceVersion(long roomId, long version);
 }

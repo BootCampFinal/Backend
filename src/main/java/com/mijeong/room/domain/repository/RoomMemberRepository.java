@@ -1,6 +1,7 @@
 package com.mijeong.room.domain.repository;
 
 import com.mijeong.room.domain.model.RoomMember;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,9 @@ public interface RoomMemberRepository {
 
 	/** 권한만 저장한다. */
 	void updateRole(RoomMember member);
+
+	/** 내보낸다. 담은 일정에 닉네임이 남도록 줄은 지우지 않는다. */
+	void remove(RoomMember member, Instant now);
 
 	/** 들어온 순서. */
 	List<RoomMember> findAllByRoomId(long roomId);
