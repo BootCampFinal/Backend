@@ -49,24 +49,40 @@ class PlaceCommandService implements PlaceCommandUseCase {
 	public AddedView addPlace(AddPlaceCommand command) {
 		long roomId = command.roomId();
 		roomPort.lockForEdit(roomId, command.userId());
-		// 한계: 직접 찍은 핀(PIN)은 F-PLACE-02 이슈에서 만든다
-		if (!PlaceSource.PUBLIC.name().equals(command.type())) {
+		Place place;
+		if (PlaceSource.PIN.name().equals(command.type())) {
+			place = pinPlace(command);
+		} else if (PlaceSource.PUBLIC.name().equals(command.type())) {
+			place = publicPlace(command);
+		} else {
 			throw invalid("type", "담을 수 없는 종류입니다.");
 		}
+		long placeId = placeRepository.add(place);
+		return new AddedView(placeId, roomPort.raiseVersion(roomId));
+	}
+
+	/** 직접 찍은 핀. 태그를 고르지 않으면 기타다. */
+	private Place pinPlace(AddPlaceCommand command) {
+		Folder folder = findFolder(command.roomId(), command.folderId());
+		Tag tag = findTag(command.roomId(), command.tagId(), TagCode.ETC);
+		return Place.pin(folder, tag, command.name(), command.latitude(), command.longitude(), command.description(),
+				command.userId(), clock.instant());
+	}
+
+	private Place publicPlace(AddPlaceCommand command) {
 		if (command.publicPlaceId() == null) {
 			throw invalid("publicPlaceId", "담을 곳을 골라 주세요.");
 		}
 		FoundPlace found = publicPlacePort.get(command.publicPlaceId());
-		Folder folder = findFolder(roomId, command.folderId());
-		Tag tag = findTag(roomId, command.tagId(), found.tagCode());
+		Folder folder = findFolder(command.roomId(), command.folderId());
+		Tag tag = findTag(command.roomId(), command.tagId(), found.tagCode());
 		Place place = Place.fromPublic(folder, tag, found.id(), found.name(), found.address(), found.latitude(),
 				found.longitude(), command.description(), command.userId(), clock.instant());
 		// 회의실을 잠근 뒤에 보므로 두 사람이 동시에 담아도 하나만 들어간다
-		if (!placeRepository.findAddedPublicPlaceIds(roomId, List.of(found.id())).isEmpty()) {
+		if (!placeRepository.findAddedPublicPlaceIds(command.roomId(), List.of(found.id())).isEmpty()) {
 			throw new BusinessException(ErrorCode.CONFLICT, "이미 담은 곳입니다.");
 		}
-		long placeId = placeRepository.add(place);
-		return new AddedView(placeId, roomPort.raiseVersion(roomId));
+		return place;
 	}
 
 	@Override

@@ -235,7 +235,6 @@ class TripApiTest {
 	void 담는_값이_틀리면_400이고_없는_곳은_404다() throws Exception {
 		long placeId = place(word);
 		for (String body : List.of("{}", "{\"type\": \"PUBLIC\"}", "{\"type\": \"NAVER\", \"publicPlaceId\": %d}".formatted(placeId),
-				"{\"type\": \"PIN\", \"name\": \"친구네\", \"latitude\": 33.5, \"longitude\": 126.5}",
 				"{\"type\": \"PUBLIC\", \"publicPlaceId\": %d, \"description\": \"%s\"}".formatted(placeId, "가".repeat(501)))) {
 			add(younghee, roomId, body).fails(400, "INVALID_INPUT");
 		}
