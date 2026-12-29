@@ -248,6 +248,208 @@ class PlanItemApiTest {
 		assertThat(state(younghee).at("/planItems/0/createdByNickname").asString()).isEqualTo("철수");
 	}
 
+	@Test
+	void 보낸_칸만_바꾸고_null은_비우며_순서는_그대로다() throws Exception {
+		long a = add(1, null).data("/id").asLong();
+		long b = add(1, null).data("/id").asLong();
+
+		assertThat(edit(b, "{\"startTime\": \"09:30\", \"memo\": \"일출 보기\"}").data("")).isEqualTo(json.readTree(
+				"{\"id\": %d, \"version\": %d, \"skippedFields\": []}".formatted(b, version())));
+		assertNotes(b, "09:30", "일출 보기");
+		// 시간대에 따라 밀리지 않고 적은 시각 그대로 들어간다
+		assertThat(jdbc.queryForObject("SELECT CAST(start_time AS CHAR) FROM plan_items WHERE id = ?", String.class, b))
+				.isEqualTo("09:30:00");
+
+		edit(b, "{\"memo\": \"해돋이 \"}").data("");
+		assertNotes(b, "09:30", "해돋이 ");
+		edit(b, "{\"startTime\": null}").data("");
+		assertNotes(b, null, "해돋이 ");
+		edit(b, "{}").data("");
+		assertNotes(b, null, "해돋이 ");
+		edit(b, "{\"startTime\": \"00:00\", \"memo\": null}").data("");
+		assertNotes(b, "00:00", null);
+
+		assertDay(1, a, b);
+	}
+
+	@Test
+	void 같은_후보지라도_날마다_시각과_메모가_따로다() throws Exception {
+		long first = add(1, null).data("/id").asLong();
+		long second = add(2, null).data("/id").asLong();
+
+		edit(first, "{\"startTime\": \"09:30\", \"memo\": \"아침\"}").data("");
+		edit(second, "{\"startTime\": \"21:00\", \"memo\": \"밤\"}").data("");
+		// 옮겨도 따라간다
+		move(first, 3, null).data("");
+
+		assertNotes(first, "09:30", "아침");
+		assertNotes(second, "21:00", "밤");
+	}
+
+	@Test
+	void t41_메모는_500자까지고_틀린_값이면_아무것도_바뀌지_않는다() throws Exception {
+		long item = add(1, null).data("/id").asLong();
+		edit(item, "{\"startTime\": \"09:30\", \"memo\": \"%s\"}".formatted("😀".repeat(500))).data("");
+		long version = version();
+
+		edit(item, "{\"memo\": \"%s\"}".formatted("가".repeat(501))).fails(400, "INVALID_INPUT");
+		for (String time : List.of("24:00", "9:30", "09:30:00", "")) {
+			edit(item, "{\"startTime\": \"%s\", \"memo\": \"새 메모\"}".formatted(time)).fails(400, "INVALID_INPUT");
+		}
+
+		assertNotes(item, "09:30", "😀".repeat(500));
+		assertThat(version()).isEqualTo(version);
+	}
+
+	@Test
+	void t44_한_명은_메모를_한_명은_시각을_동시에_고치면_둘_다_저장된다() throws Exception {
+		List<Long> items = new ArrayList<>();
+		for (int i = 0; i < 10; i++) {
+			items.add(add(1, null).data("/id").asLong());
+		}
+		long version = version();
+
+		runTogether(items.stream().<Callable<Result>>mapMulti((item, requests) -> {
+			requests.accept(() -> edit(younghee, item, "{\"memo\": \"메모\"}"));
+			requests.accept(() -> edit(chulsoo, item, "{\"startTime\": \"09:30\"}"));
+		}).toList());
+
+		for (long item : items) {
+			assertNotes(item, "09:30", "메모");
+		}
+		assertThat(version()).isEqualTo(version + 20);
+	}
+
+	@Test
+	void 두_사람이_같은_메모를_동시에_고쳐도_오류가_없고_나중_것이_남는다() throws Exception {
+		long item = add(1, null).data("/id").asLong();
+		long version = version();
+
+		runTogether(IntStream.range(0, 10)
+				.<Callable<Result>>mapToObj(i -> () -> edit(i % 2 == 0 ? younghee : chulsoo, item,
+						"{\"memo\": \"메모 %d\"}".formatted(i)))
+				.toList());
+		assertThat(version()).isEqualTo(version + 10);
+		assertThat(item(item).at("/memo").asString()).startsWith("메모 ");
+
+		edit(younghee, item, "{\"memo\": \"먼저\"}").data("");
+		edit(chulsoo, item, "{\"memo\": \"나중\"}").data("");
+		assertNotes(item, null, "나중");
+	}
+
+	@Test
+	void t42_3일차에서_빼면_1일차와_후보지는_남고_삭제_기록이_생긴다() throws Exception {
+		long first = add(1, null).data("/id").asLong();
+		long before = add(3, null).data("/id").asLong();
+		long removed = add(3, null).data("/id").asLong();
+		long after = add(3, null).data("/id").asLong();
+		long version = version();
+
+		JsonNode result = remove(younghee, removed).data("");
+
+		assertThat(result.at("/version").asLong()).isEqualTo(version + 1).isEqualTo(version());
+		assertDay(1, first);
+		assertDay(3, before, after);
+		assertThat(state(younghee).at("/places/0/id").asLong()).isEqualTo(placeId);
+		assertThat(jdbc.queryForMap("SELECT room_id, user_id, target_type, target_id, undone_at FROM deletions WHERE id = ?",
+				result.at("/undoId").asLong())).containsEntry("room_id", roomId).containsEntry("user_id", younghee)
+				.containsEntry("target_type", "PLAN_ITEM").containsEntry("target_id", removed)
+				.containsEntry("undone_at", null);
+		// 되돌릴 때 쓰도록 있던 자리를 남겨 둔다
+		assertThat(jdbc.queryForMap("SELECT day_number, position, deletion_id FROM plan_items WHERE id = ?", removed))
+				.containsEntry("day_number", 3).containsEntry("position", 1)
+				.containsEntry("deletion_id", result.at("/undoId").asLong());
+	}
+
+	@Test
+	void t39_뺀_항목은_다시_고치거나_뺄_수_없고_그_앞에_놓으면_맨_끝이다() throws Exception {
+		long a = add(1, null).data("/id").asLong();
+		long removed = add(1, null).data("/id").asLong();
+		long b = add(2, null).data("/id").asLong();
+		remove(chulsoo, removed).data("");
+		long version = version();
+
+		edit(removed, "{\"memo\": \"늦은 메모\"}").fails(404, "NOT_FOUND");
+		remove(younghee, removed).fails(404, "NOT_FOUND");
+		assertThat(version()).isEqualTo(version);
+
+		move(b, 1, removed).data("");
+		assertDay(1, a, b);
+	}
+
+	@Test
+	void 두_사람이_동시에_빼고_고쳐도_순서가_이어지고_같은_것은_한_번만_빠진다() throws Exception {
+		List<Long> items = new ArrayList<>();
+		for (int i = 0; i < 10; i++) {
+			items.add(add(1, null).data("/id").asLong());
+		}
+		List<Callable<Integer>> requests = new ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			long target = items.get(i * 2);
+			requests.add(() -> remove(younghee, target).status());
+			requests.add(() -> remove(chulsoo, target).status());
+		}
+
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+			for (Future<Integer> status : pool.invokeAll(requests)) {
+				statuses.add(status.get());
+			}
+		}
+
+		assertThat(statuses).containsOnly(200, 404);
+		assertThat(statuses.stream().filter(status -> status == 200)).hasSize(5);
+		assertDay(1, items.get(1), items.get(3), items.get(5), items.get(7), items.get(9));
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM deletions WHERE room_id = ?", Integer.class, roomId))
+				.isEqualTo(5);
+	}
+
+	@Test
+	void x07_뷰어는_403이고_내보낸_사람과_남은_404이며_값이_틀려도_같다() throws Exception {
+		long item = add(1, null).data("/id").asLong();
+		edit(item, "{\"memo\": \"그대로\"}").data("");
+		jdbc.update("UPDATE room_members SET status = 'REMOVED' WHERE room_id = ? AND user_id = ?", roomId, chulsoo);
+		long version = version();
+
+		for (String body : List.of("{\"memo\": \"바꿈\"}", "{\"startTime\": \"24:00\"}")) {
+			edit(minsu, item, body).fails(403, "FORBIDDEN");
+			edit(chulsoo, item, body).fails(404, "NOT_FOUND");
+			edit(jisu, item, body).fails(404, "NOT_FOUND");
+		}
+		remove(minsu, item).fails(403, "FORBIDDEN");
+		remove(chulsoo, item).fails(404, "NOT_FOUND");
+		// 자기 회의실 주소에 남의 항목 번호를 넣어도 없는 것과 같다
+		String other = "/api/rooms/" + jisuRoomId + "/plan-items/" + item;
+		api.patch(jisu, other, "{\"memo\": \"바꿈\"}").fails(404, "NOT_FOUND");
+		api.delete(jisu, other).fails(404, "NOT_FOUND");
+
+		assertThat(version()).isEqualTo(version);
+		assertNotes(item, null, "그대로");
+	}
+
+	private Result edit(long itemId, String body) throws Exception {
+		return edit(younghee, itemId, body);
+	}
+
+	private Result edit(long userId, long itemId, String body) throws Exception {
+		return api.patch(userId, "/api/rooms/" + roomId + "/plan-items/" + itemId, body);
+	}
+
+	private Result remove(long userId, long itemId) throws Exception {
+		return api.delete(userId, "/api/rooms/" + roomId + "/plan-items/" + itemId);
+	}
+
+	private JsonNode item(long itemId) throws Exception {
+		return state(younghee).at("/planItems").valueStream().filter(item -> item.at("/id").asLong() == itemId)
+				.findFirst().orElseThrow();
+	}
+
+	private void assertNotes(long itemId, String startTime, String memo) throws Exception {
+		JsonNode item = item(itemId);
+		assertThat(item.at("/startTime").isNull() ? null : item.at("/startTime").asString()).isEqualTo(startTime);
+		assertThat(item.at("/memo").isNull() ? null : item.at("/memo").asString()).isEqualTo(memo);
+	}
+
 	private long createRoom(long userId) throws Exception {
 		return api.post(userId, "/api/rooms",
 				"{\"name\": \"제주\", \"startDate\": \"2027-02-06\", \"endDate\": \"2027-02-08\"}").data("/id").asLong();

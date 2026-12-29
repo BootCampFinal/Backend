@@ -15,6 +15,7 @@ import com.mijeong.trip.application.usecase.TripPlanView;
 import com.mijeong.trip.application.usecase.TripPlanView.PlaceView;
 import com.mijeong.trip.application.usecase.TripPlanView.PlanItemView;
 import com.mijeong.user.application.usecase.UserQueryUseCase;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -33,6 +34,7 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 
 	/** members에는 참여 중인 사람만 들어 있다. */
 	private static final String ACTIVE = "ACTIVE";
+	private static final DateTimeFormatter START_TIME = DateTimeFormatter.ofPattern("HH:mm");
 
 	private final RoomQueryUseCase roomQueryUseCase;
 	private final TripPlanQueryUseCase tripPlanQueryUseCase;
@@ -81,9 +83,9 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 	}
 
 	private static List<StatePlanItem> toStatePlanItems(List<PlanItemView> items, Map<Long, String> nicknames) {
-		// 한계: 시작 시각과 메모는 적는 기능(F-PLAN-03)에서 채운다
 		return items.stream()
-				.map(item -> new StatePlanItem(item.id(), item.placeId(), item.dayNumber(), item.position(), null, null,
+				.map(item -> new StatePlanItem(item.id(), item.placeId(), item.dayNumber(), item.position(),
+						item.startTime() == null ? null : item.startTime().format(START_TIME), item.memo(),
 						nicknames.get(item.createdBy())))
 				.toList();
 	}

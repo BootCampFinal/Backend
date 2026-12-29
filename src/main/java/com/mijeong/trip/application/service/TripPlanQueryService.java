@@ -37,7 +37,7 @@ class TripPlanQueryService implements TripPlanQueryUseCase {
 				placeRepository.findAllByRoomId(roomId).stream().map(TripPlanQueryService::toPlaceView).toList(),
 				itineraryRepository.findAllByRoomId(roomId).stream()
 						.map(item -> new PlanItemView(item.id(), item.placeId(), item.dayNumber(), item.position(),
-								item.createdBy()))
+								item.startTime(), item.memo(), item.createdBy()))
 						.toList());
 	}
 
