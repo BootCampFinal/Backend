@@ -45,7 +45,9 @@ class RoomEditService implements RoomEditUseCase {
 	@Override
 	public void raiseVersionOfJoinedRooms(long userId) {
 		// 버전을 올리는 UPDATE가 그 줄을 잠근다. 순서가 같아야 서로 기다리다 실패하지 않는다 (T-69)
+		// 일행을 읽은 뒤에 지워진 회의실은 건너뛴다
 		roomMemberRepository.findAllByUserId(userId).stream().map(RoomMember::roomId).sorted()
+				.filter(roomRepository::lock)
 				.forEach(this::raiseVersion);
 	}
 }

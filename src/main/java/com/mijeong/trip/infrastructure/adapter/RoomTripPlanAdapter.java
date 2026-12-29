@@ -21,4 +21,9 @@ class RoomTripPlanAdapter implements TripPlanPort {
 	public int moveItemsAfter(long roomId, int tripDays) {
 		return tripPlanCommandUseCase.moveItemsAfter(roomId, tripDays);
 	}
+
+	@Override
+	public void deleteAll(long roomId) {
+		tripPlanCommandUseCase.deleteAll(roomId);
+	}
 }

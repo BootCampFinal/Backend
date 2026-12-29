@@ -27,4 +27,9 @@ class DeletionRepositoryAdapter implements DeletionRepository {
 	public void markUndone(long deletionId, Instant now) {
 		deletions.markUndone(deletionId, now);
 	}
+
+	@Override
+	public void deleteAllByRoomId(long roomId) {
+		deletions.deleteAllByRoomId(roomId);
+	}
 }

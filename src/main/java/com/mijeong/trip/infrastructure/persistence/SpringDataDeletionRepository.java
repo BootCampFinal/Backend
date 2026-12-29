@@ -13,4 +13,8 @@ interface SpringDataDeletionRepository extends JpaRepository<DeletionJpaEntity, 
 	@Modifying
 	@Query("UPDATE DeletionJpaEntity d SET d.undoneAt = :now WHERE d.id = :id")
 	void markUndone(long id, Instant now);
+
+	@Modifying
+	@Query("DELETE FROM DeletionJpaEntity d WHERE d.roomId = :roomId")
+	void deleteAllByRoomId(long roomId);
 }
