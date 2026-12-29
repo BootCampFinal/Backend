@@ -67,15 +67,15 @@ class FolderApiTest {
 	}
 
 	@Test
-	void t35_후보지_3개가_든_폴더를_지우면_기본_폴더로_옮겨지고_일정은_그대로다() throws Exception {
+	void t35_후보지_3개가_든_폴더를_지우면_후보지도_사라지고_담긴_날에서도_빠진다() throws Exception {
 		long first = addPlace(folderId).data("/id").asLong();
 		long second = addPlace(folderId).data("/id").asLong();
 		long third = addPlace(folderId).data("/id").asLong();
 		long stays = addPlace(null).data("/id").asLong();
 		addPlanItem(first, 1);
+		addPlanItem(stays, 1);
 		addPlanItem(second, 3);
 		addPlanItem(third, null);
-		JsonNode planItems = state().at("/planItems");
 		long version = state().at("/version").asLong();
 
 		Result deleted = deleteFolder(chulsoo, folderId);
@@ -85,14 +85,14 @@ class FolderApiTest {
 		assertThat(deleted.data("/version").asLong()).isEqualTo(version + 1).isEqualTo(after.at("/version").asLong());
 		assertThat(after.at("/folders").valueStream().map(folder -> folder.at("/id").asLong()))
 				.containsExactly(defaultFolderId);
-		assertThat(after.at("/places").valueStream().map(place -> place.at("/id").asLong()))
-				.containsExactly(first, second, third, stays);
-		assertThat(after.at("/places").valueStream().map(place -> place.at("/folderId").asLong()))
-				.containsOnly(defaultFolderId);
-		assertThat(after.at("/planItems")).isEqualTo(planItems);
-		assertThat(jdbc.queryForList(
-				"SELECT place_id FROM deletion_moved_places WHERE deletion_id = ? ORDER BY place_id", Long.class,
-				undoId)).containsExactly(first, second, third);
+		assertThat(after.at("/places").valueStream().map(place -> place.at("/id").asLong())).containsExactly(stays);
+		assertThat(after.at("/planItems").valueStream().map(item -> item.at("/placeId").asLong()))
+				.containsExactly(stays);
+		assertThat(after.at("/planItems/0/position").asInt()).isZero();
+		assertThat(jdbc.queryForList("SELECT id FROM places WHERE deletion_id = ? ORDER BY id", Long.class, undoId))
+				.containsExactly(first, second, third);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM plan_items WHERE deletion_id = ?", Integer.class, undoId))
+				.isEqualTo(3);
 		assertThat(jdbc.queryForMap("SELECT user_id, target_type, target_id FROM deletions WHERE id = ?", undoId))
 				.containsEntry("user_id", chulsoo).containsEntry("target_type", "FOLDER")
 				.containsEntry("target_id", folderId);
@@ -101,16 +101,33 @@ class FolderApiTest {
 	}
 
 	@Test
-	void 지운_후보지는_옮기지도_적지도_않는다() throws Exception {
+	void 먼저_지운_후보지는_폴더_삭제_기록에_묶이지_않는다() throws Exception {
 		long hidden = addPlace(folderId).data("/id").asLong();
-		api.delete(younghee, "/api/rooms/" + roomId + "/places/" + hidden).data("");
+		long placeUndoId = api.delete(younghee, "/api/rooms/" + roomId + "/places/" + hidden).data("/undoId").asLong();
 
-		long undoId = deleteFolder(younghee, folderId).data("/undoId").asLong();
+		deleteFolder(younghee, folderId).data("");
 
-		assertThat(jdbc.queryForObject("SELECT folder_id FROM places WHERE id = ?", Long.class, hidden))
-				.isEqualTo(folderId);
-		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM deletion_moved_places WHERE deletion_id = ?",
-				Integer.class, undoId)).isZero();
+		assertThat(jdbc.queryForObject("SELECT deletion_id FROM places WHERE id = ?", Long.class, hidden))
+				.isEqualTo(placeUndoId);
+	}
+
+	@Test
+	void 폴더를_지우는_동안_다른_사람이_든_곳을_담아도_일정에_남지_않는다() throws Exception {
+		long place = addPlace(folderId).data("/id").asLong();
+		List<Callable<Integer>> requests = List.of(() -> deleteFolder(younghee, folderId).status(),
+				() -> api.post(chulsoo, "/api/rooms/" + roomId + "/plan-items",
+						"{\"placeId\": %d, \"dayNumber\": 1}".formatted(place)).status());
+
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+			for (Future<Integer> status : pool.invokeAll(requests)) {
+				statuses.add(status.get());
+			}
+		}
+
+		assertThat(statuses.get(0)).isEqualTo(200);
+		assertThat(statuses.get(1)).isIn(200, 404);
+		assertThat(state().at("/planItems").size()).isZero();
 	}
 
 	@Test

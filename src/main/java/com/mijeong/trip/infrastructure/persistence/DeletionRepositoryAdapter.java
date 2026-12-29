@@ -2,6 +2,8 @@ package com.mijeong.trip.infrastructure.persistence;
 
 import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.repository.DeletionRepository;
+import java.time.Instant;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -17,7 +19,12 @@ class DeletionRepositoryAdapter implements DeletionRepository {
 	}
 
 	@Override
-	public void addMovedPlaces(long deletionId, long folderId) {
-		deletions.addMovedPlaces(deletionId, folderId);
+	public Optional<Deletion> find(long roomId, long deletionId) {
+		return deletions.findByIdAndRoomId(deletionId, roomId).map(DeletionJpaEntity::toDomain);
+	}
+
+	@Override
+	public void markUndone(long deletionId, Instant now) {
+		deletions.markUndone(deletionId, now);
 	}
 }

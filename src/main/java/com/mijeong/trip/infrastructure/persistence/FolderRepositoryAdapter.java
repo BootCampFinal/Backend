@@ -29,6 +29,11 @@ class FolderRepositoryAdapter implements FolderRepository {
 	}
 
 	@Override
+	public void restore(long folderId, Instant now) {
+		folders.restore(folderId, now);
+	}
+
+	@Override
 	public List<Folder> findAllByRoomId(long roomId) {
 		return folders.findByRoomIdAndDeletionIdIsNullOrderById(roomId).stream().map(FolderJpaEntity::toDomain)
 				.toList();

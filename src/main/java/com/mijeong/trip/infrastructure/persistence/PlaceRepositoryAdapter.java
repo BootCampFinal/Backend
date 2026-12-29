@@ -38,6 +38,16 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	}
 
 	@Override
+	public List<Place> findHidden(long deletionId) {
+		return places.findByDeletionIdOrderById(deletionId).stream().map(PlaceJpaEntity::toDomain).toList();
+	}
+
+	@Override
+	public void restore(long placeId, long folderId, Instant now) {
+		places.restore(placeId, folderId, now);
+	}
+
+	@Override
 	public List<Place> findAllByRoomId(long roomId) {
 		return places.findByRoomIdAndDeletionIdIsNullOrderById(roomId).stream().map(PlaceJpaEntity::toDomain).toList();
 	}
@@ -50,11 +60,6 @@ class PlaceRepositoryAdapter implements PlaceRepository {
 	@Override
 	public Set<Long> findAddedPublicPlaceIds(long roomId, Collection<Long> publicPlaceIds) {
 		return places.findAddedPublicPlaceIds(roomId, publicPlaceIds);
-	}
-
-	@Override
-	public void moveFolder(long fromFolderId, long toFolderId, Instant now) {
-		places.moveFolder(fromFolderId, toFolderId, now);
 	}
 
 	@Override

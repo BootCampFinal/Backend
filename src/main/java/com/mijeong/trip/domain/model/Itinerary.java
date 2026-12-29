@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** 회의실의 일정 전체. 날마다, 그리고 날짜 미정 칸에서도 순서가 0부터 빈틈없이 이어지게 한다. */
@@ -34,6 +35,49 @@ public class Itinerary {
 		checkDay(dayNumber);
 		PlanItem added = new PlanItem(null, roomId, placeId, dayNumber, 0, null, null, userId, now, now);
 		return arrange(added, dayNumber, beforeItemId, now);
+	}
+
+	/**
+	 * 숨겼던 항목을 있던 날의 있던 순서에 다시 넣고, 날이나 순서를 바꿔 저장할 항목을 돌려준다. 그사이 여행 기간이 줄어 없어진
+	 * 날의 항목은 날짜 미정 칸 끝에 붙인다.
+	 *
+	 * @param hidden 같은 삭제 기록으로 숨긴 항목. 일차와 그 안의 순서대로 있어야 한다
+	 */
+	public List<PlanItem> restore(List<PlanItem> hidden, Instant now) {
+		return restore(hidden, Set.of(), now);
+	}
+
+	/**
+	 * 함께 숨겼던 항목 가운데 일부만 되돌린다. 되돌리지 않는 후보지의 항목이 차지하던 자리는 당긴다.
+	 *
+	 * @param skippedPlaceIds 되돌리지 않는 후보지
+	 */
+	public List<PlanItem> restore(List<PlanItem> all, Set<Long> skippedPlaceIds, Instant now) {
+		List<PlanItem> hidden = all.stream().filter(item -> !skippedPlaceIds.contains(item.placeId())).toList();
+		List<PlanItem> changed = new ArrayList<>();
+		hidden.stream().map(item -> isOutsideTrip(item) ? null : item.dayNumber()).distinct().forEach(day -> {
+			List<PlanItem> arrived = new ArrayList<>(
+					items.stream().filter(item -> Objects.equals(item.dayNumber(), day)).toList());
+			// 있던 순서가 작은 것부터 넣어야 함께 지운 항목들이 제자리를 찾는다
+			hidden.stream().filter(item -> !isOutsideTrip(item) && Objects.equals(item.dayNumber(), day))
+					.forEach(item -> {
+						long gaps = all.stream()
+								.filter(each -> skippedPlaceIds.contains(each.placeId())
+										&& Objects.equals(each.dayNumber(), item.dayNumber())
+										&& each.position() < item.position())
+								.count();
+						arrived.add(Math.min(item.position() - (int) gaps, arrived.size()), item);
+					});
+			if (day == null) {
+				hidden.stream().filter(this::isOutsideTrip).forEach(arrived::add);
+			}
+			renumber(arrived, day, now, changed);
+		});
+		return changed;
+	}
+
+	private boolean isOutsideTrip(PlanItem item) {
+		return item.dayNumber() != null && item.dayNumber() > tripDays;
 	}
 
 	/** 순서와 날짜를 바꾼다. 이 회의실에 없는 항목이면 NOT_FOUND를 던진다. */
@@ -69,13 +113,13 @@ public class Itinerary {
 		return new Change(removed, changed);
 	}
 
-	/** 지우는 후보지의 항목을 모두 빼고 남은 순서를 당긴다. 번호가 바뀐 항목을 돌려준다. */
-	public List<PlanItem> removePlace(long placeId, Instant now) {
+	/** 지우는 후보지들의 항목을 모두 빼고 남은 순서를 당긴다. 번호가 바뀐 항목을 돌려준다. */
+	public List<PlanItem> removePlaces(Set<Long> placeIds, Instant now) {
 		List<PlanItem> changed = new ArrayList<>();
-		items.stream().filter(item -> item.placeId() == placeId).map(PlanItem::dayNumber).distinct()
+		items.stream().filter(item -> placeIds.contains(item.placeId())).map(PlanItem::dayNumber).distinct()
 				.forEach(day -> renumber(items.stream()
-						.filter(item -> item.placeId() != placeId && Objects.equals(item.dayNumber(), day)).toList(),
-						day, now, changed));
+						.filter(item -> !placeIds.contains(item.placeId()) && Objects.equals(item.dayNumber(), day))
+						.toList(), day, now, changed));
 		return changed;
 	}
 

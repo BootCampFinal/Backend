@@ -28,6 +28,7 @@ import com.mijeong.trip.domain.repository.TagRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -126,7 +127,7 @@ class PlaceCommandService implements PlaceCommandUseCase {
 		}
 		Instant now = clock.instant();
 		List<PlanItem> moved = new Itinerary(roomId, tripDays, itineraryRepository.findAllByRoomId(roomId))
-				.removePlace(placeId, now);
+				.removePlaces(Set.of(placeId), now);
 		long undoId = deletionRepository.add(Deletion.ofPlace(roomId, userId, placeId, now));
 		placeRepository.hide(placeId, undoId, now);
 		itineraryRepository.hideByPlace(placeId, undoId, now);

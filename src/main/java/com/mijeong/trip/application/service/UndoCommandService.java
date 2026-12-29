@@ -1,0 +1,108 @@
+package com.mijeong.trip.application.service;
+
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.ErrorCode;
+import com.mijeong.trip.application.port.RoomPort;
+import com.mijeong.trip.application.usecase.UndoCommandUseCase;
+import com.mijeong.trip.application.usecase.UndoneView;
+import com.mijeong.trip.domain.model.Deletion;
+import com.mijeong.trip.domain.model.Folder;
+import com.mijeong.trip.domain.model.Itinerary;
+import com.mijeong.trip.domain.model.Place;
+import com.mijeong.trip.domain.model.PlanItem;
+import com.mijeong.trip.domain.repository.DeletionRepository;
+import com.mijeong.trip.domain.repository.FolderRepository;
+import com.mijeong.trip.domain.repository.ItineraryRepository;
+import com.mijeong.trip.domain.repository.PlaceRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+class UndoCommandService implements UndoCommandUseCase {
+
+	private final DeletionRepository deletionRepository;
+	private final PlaceRepository placeRepository;
+	private final FolderRepository folderRepository;
+	private final ItineraryRepository itineraryRepository;
+	private final RoomPort roomPort;
+	private final Clock clock;
+
+	@Override
+	public UndoneView undo(long roomId, long userId, long undoId) {
+		int tripDays = roomPort.lockForEdit(roomId, userId);
+		// 잠근 뒤에 보므로 두 번 눌러도 한 번만 되돌린다
+		Deletion deletion = deletionRepository.find(roomId, undoId).filter(each -> each.isDeletedBy(userId))
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (deletion.isUndone()) {
+			throw new BusinessException(ErrorCode.CONFLICT, "이미 되돌렸습니다.");
+		}
+		Instant now = clock.instant();
+		switch (deletion.target()) {
+			case PLACE -> restorePlace(roomId, tripDays, undoId, now);
+			case PLAN_ITEM -> restorePlanItem(roomId, tripDays, undoId, now);
+			case FOLDER -> restoreFolder(roomId, tripDays, deletion.targetId(), undoId, now);
+		}
+		deletionRepository.markUndone(undoId, now);
+		return new UndoneView(roomPort.raiseVersion(roomId));
+	}
+
+	/** 있던 폴더가 없어졌으면 기본 폴더로 돌려놓는다. 함께 숨긴 일정 항목도 되돌린다. */
+	private void restorePlace(long roomId, int tripDays, long undoId, Instant now) {
+		Place place = placeRepository.findHidden(undoId).getFirst();
+		if (place.publicPlaceId() != null
+				&& !placeRepository.findAddedPublicPlaceIds(roomId, List.of(place.publicPlaceId())).isEmpty()) {
+			throw new BusinessException(ErrorCode.CONFLICT, "이미 다시 담은 곳입니다.");
+		}
+		List<Folder> folders = folderRepository.findAllByRoomId(roomId);
+		long folderId = folders.stream().anyMatch(folder -> folder.id() == place.folderId()) ? place.folderId()
+				: defaultFolderId(folders);
+		placeRepository.restore(place.id(), folderId, now);
+		restoreItems(roomId, tripDays, itineraryRepository.findHidden(undoId), Set.of(), now);
+	}
+
+	private void restorePlanItem(long roomId, int tripDays, long undoId, Instant now) {
+		List<PlanItem> hidden = itineraryRepository.findHidden(undoId);
+		if (hidden.stream().anyMatch(item -> !placeRepository.existsInRoom(roomId, item.placeId()))) {
+			throw new BusinessException(ErrorCode.CONFLICT, "후보지가 삭제되어 되돌릴 수 없습니다.");
+		}
+		restoreItems(roomId, tripDays, hidden, Set.of(), now);
+	}
+
+	/** 함께 지운 후보지와 일정 항목도 되돌린다. 그사이 같은 곳을 다시 담은 후보지는 뺀다 (T-89, T-90). */
+	private void restoreFolder(long roomId, int tripDays, long folderId, long undoId, Instant now) {
+		folderRepository.restore(folderId, now);
+		List<Place> hidden = placeRepository.findHidden(undoId);
+		Set<Long> addedAgain = placeRepository.findAddedPublicPlaceIds(roomId,
+				hidden.stream().map(Place::publicPlaceId).filter(Objects::nonNull).toList());
+		Set<Long> skipped = new HashSet<>();
+		for (Place place : hidden) {
+			if (place.publicPlaceId() != null && addedAgain.contains(place.publicPlaceId())) {
+				skipped.add(place.id());
+			} else {
+				placeRepository.restore(place.id(), folderId, now);
+			}
+		}
+		restoreItems(roomId, tripDays, itineraryRepository.findHidden(undoId), skipped, now);
+	}
+
+	private void restoreItems(long roomId, int tripDays, List<PlanItem> hidden, Set<Long> skippedPlaceIds, Instant now) {
+		// 지금 보이는 일정에 끼워 넣어야 하므로 다시 보이게 하기 전에 읽는다
+		Itinerary itinerary = new Itinerary(roomId, tripDays, itineraryRepository.findAllByRoomId(roomId));
+		itineraryRepository.updatePositions(itinerary.restore(hidden, skippedPlaceIds, now));
+		itineraryRepository.restore(hidden.stream().filter(item -> !skippedPlaceIds.contains(item.placeId()))
+				.map(PlanItem::id).toList(), now);
+	}
+
+	private static long defaultFolderId(List<Folder> folders) {
+		return folders.stream().filter(Folder::isDefault).findFirst().orElseThrow().id();
+	}
+}
