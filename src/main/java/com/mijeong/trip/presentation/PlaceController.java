@@ -3,15 +3,18 @@ package com.mijeong.trip.presentation;
 import com.mijeong.global.response.ApiResponse;
 import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.PlaceCommandUseCase;
+import com.mijeong.trip.application.usecase.PlaceEditedView;
 import com.mijeong.trip.application.usecase.PlaceQueryUseCase;
 import com.mijeong.trip.application.usecase.PlaceSearchView;
 import com.mijeong.trip.application.usecase.RemovedView;
 import com.mijeong.trip.presentation.request.AddPlaceRequest;
+import com.mijeong.trip.presentation.request.EditPlaceRequest;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,6 +42,13 @@ class PlaceController {
 	ApiResponse<AddedView> addPlace(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
 			@RequestBody AddPlaceRequest body) {
 		return ApiResponse.ok(placeCommandUseCase.addPlace(body.toCommand(roomId, userId)));
+	}
+
+	/** API-24 */
+	@PatchMapping("/places/{placeId}")
+	ApiResponse<PlaceEditedView> editPlace(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
+			@PathVariable long placeId, @RequestBody EditPlaceRequest body) {
+		return ApiResponse.ok(placeCommandUseCase.editPlace(body.toCommand(roomId, userId, placeId)));
 	}
 
 	/** API-25 */
