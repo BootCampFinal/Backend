@@ -5,6 +5,7 @@ import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.PlaceCommandUseCase;
 import com.mijeong.trip.application.usecase.PlaceEditedView;
 import com.mijeong.trip.application.usecase.PlaceQueryUseCase;
+import com.mijeong.trip.application.usecase.PlaceSearch;
 import com.mijeong.trip.application.usecase.PlaceSearchView;
 import com.mijeong.trip.application.usecase.RemovedView;
 import com.mijeong.trip.presentation.request.AddPlaceRequest;
@@ -30,11 +31,16 @@ class PlaceController {
 	private final PlaceQueryUseCase placeQueryUseCase;
 	private final PlaceCommandUseCase placeCommandUseCase;
 
-	/** API-22 */
+	/** API-22. latitude와 longitude는 현재 위치라 저장하거나 로그에 남기지 않는다. */
 	@GetMapping("/place-search")
 	ApiResponse<PlaceSearchView> search(@AuthenticationPrincipal Long userId, @PathVariable long roomId,
-			@RequestParam(required = false) @Nullable String q, @RequestParam(required = false) @Nullable Integer page) {
-		return ApiResponse.ok(placeQueryUseCase.search(roomId, userId, q, page));
+			@RequestParam(required = false) @Nullable String q, @RequestParam(required = false) @Nullable Integer page,
+			@RequestParam(required = false) @Nullable Double south, @RequestParam(required = false) @Nullable Double west,
+			@RequestParam(required = false) @Nullable Double north, @RequestParam(required = false) @Nullable Double east,
+			@RequestParam(required = false) @Nullable Double latitude,
+			@RequestParam(required = false) @Nullable Double longitude) {
+		return ApiResponse.ok(placeQueryUseCase.search(roomId, userId,
+				new PlaceSearch(q, page, south, west, north, east, latitude, longitude)));
 	}
 
 	/** API-23 */

@@ -6,6 +6,7 @@ import com.mijeong.publicplace.application.port.PlaceSeedReader;
 import com.mijeong.publicplace.application.port.PlaceSeedReader.SeedPlace;
 import com.mijeong.publicplace.application.usecase.PlaceSource;
 import com.mijeong.publicplace.application.usecase.PublicPlaceQueryUseCase;
+import com.mijeong.publicplace.application.usecase.PublicPlaceSearch;
 import com.mijeong.publicplace.application.usecase.PublicPlaceSeedUseCase;
 import com.mijeong.publicplace.application.usecase.PublicPlaceView;
 import java.util.List;
@@ -42,7 +43,7 @@ class PublicPlaceSeedServiceTest {
 		int saved = seed.fillEmpty();
 
 		assertThat(saved).isEqualTo(reader.readAll().size()).isEqualTo(count("STORE") + count("TOUR"));
-		assertThat(query.search("성산 일출봉", null).items()).extracting(PublicPlaceView::name)
+		assertThat(query.search(new PublicPlaceSearch("성산 일출봉", null, null, null, null, null, null, null)).items()).extracting(PublicPlaceView::name)
 				.anyMatch(name -> name.contains("성산일출봉"));
 		assertThat(seed.fillEmpty()).isZero();
 	}

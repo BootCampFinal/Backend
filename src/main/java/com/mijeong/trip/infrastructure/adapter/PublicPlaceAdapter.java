@@ -2,11 +2,12 @@ package com.mijeong.trip.infrastructure.adapter;
 
 import com.mijeong.publicplace.application.usecase.PublicPlacePage;
 import com.mijeong.publicplace.application.usecase.PublicPlaceQueryUseCase;
+import com.mijeong.publicplace.application.usecase.PublicPlaceSearch;
 import com.mijeong.publicplace.application.usecase.PublicPlaceView;
 import com.mijeong.trip.application.port.PublicPlacePort;
+import com.mijeong.trip.application.usecase.PlaceSearch;
 import com.mijeong.trip.domain.model.TagCode;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -16,8 +17,9 @@ class PublicPlaceAdapter implements PublicPlacePort {
 	private final PublicPlaceQueryUseCase publicPlaceQueryUseCase;
 
 	@Override
-	public FoundPlaces search(@Nullable String query, @Nullable Integer page) {
-		PublicPlacePage found = publicPlaceQueryUseCase.search(query, page);
+	public FoundPlaces search(PlaceSearch search) {
+		PublicPlacePage found = publicPlaceQueryUseCase.search(new PublicPlaceSearch(search.query(), search.page(),
+				search.south(), search.west(), search.north(), search.east(), search.latitude(), search.longitude()));
 		return new FoundPlaces(found.items().stream().map(PublicPlaceAdapter::toFound).toList(), found.hasNext());
 	}
 
