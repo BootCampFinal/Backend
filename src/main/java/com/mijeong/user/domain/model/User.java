@@ -1,6 +1,9 @@
 package com.mijeong.user.domain.model;
 
+import com.mijeong.global.error.BusinessException;
+import com.mijeong.global.error.FieldError;
 import java.time.Instant;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,6 +23,15 @@ public class User {
 
 	public static User signUp(SignUpInfo info, String passwordHash, Instant now) {
 		return new User(null, info.email(), passwordHash, info.nickname(), now);
+	}
+
+	public User changeNickname(String newNickname) {
+		String text = Nickname.normalize(newNickname);
+		List<FieldError> errors = Nickname.findErrors(text);
+		if (!errors.isEmpty()) {
+			throw BusinessException.invalidInput(errors);
+		}
+		return new User(id, email, passwordHash, text, createdAt);
 	}
 
 	/** 저장된 값을 되살린다. */

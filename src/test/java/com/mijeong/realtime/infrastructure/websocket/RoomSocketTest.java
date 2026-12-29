@@ -131,6 +131,21 @@ class RoomSocketTest {
 	}
 
 	@Test
+	void 닉네임을_바꾸면_참여_중인_모든_회의실의_연결에_1초_안에_새_버전이_온다() throws Exception {
+		long otherRoom = createRoom(jisu);
+		data.join(otherRoom, chulsoo, "VIEWER", "ACTIVE");
+		Screen a = open(younghee, roomId);
+		Screen b = open(jisu, otherRoom);
+		a.waitsFor(1, younghee);
+		b.waitsFor(1, jisu);
+
+		api.patch(chulsoo, "/api/me", "{\"nickname\": \"철수2\"}").data("");
+
+		a.waitsFor(2, younghee);
+		b.waitsFor(2, jisu);
+	}
+
+	@Test
 	void 신호에는_버전과_접속자만_있다() throws Exception {
 		JsonNode signal = open(younghee, roomId).next();
 
