@@ -53,6 +53,11 @@ class RoomMemberRepositoryAdapter implements RoomMemberRepository {
 	}
 
 	@Override
+	public void leave(RoomMember member, Instant now) {
+		members.findById(member.id()).orElseThrow().leave(now);
+	}
+
+	@Override
 	public List<RoomMember> findAllByRoomId(long roomId) {
 		return members.findByRoomIdAndStatusOrderById(roomId, ACTIVE).stream().map(RoomMemberJpaEntity::toDomain)
 				.toList();

@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 class RoomMemberJpaEntity {
 
 	static final String ACTIVE = "ACTIVE";
+	private static final String LEFT = "LEFT";
 	private static final String REMOVED = "REMOVED";
 
 	@Id
@@ -54,6 +55,11 @@ class RoomMemberJpaEntity {
 
 	void remove(Instant now) {
 		status = REMOVED;
+		endedAt = now;
+	}
+
+	void leave(Instant now) {
+		status = LEFT;
 		endedAt = now;
 	}
 

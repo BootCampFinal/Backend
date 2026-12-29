@@ -26,6 +26,9 @@ public interface RoomMemberRepository {
 	/** 내보낸다. 담은 일정에 닉네임이 남도록 줄은 지우지 않는다. */
 	void remove(RoomMember member, Instant now);
 
+	/** 스스로 나간다. 내보낼 때처럼 줄은 지우지 않는다. */
+	void leave(RoomMember member, Instant now);
+
 	/** 들어온 순서. */
 	List<RoomMember> findAllByRoomId(long roomId);
 
