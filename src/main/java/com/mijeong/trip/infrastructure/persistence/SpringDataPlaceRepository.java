@@ -18,6 +18,10 @@ interface SpringDataPlaceRepository extends JpaRepository<PlaceJpaEntity, Long> 
 			WHERE p.folderId = :fromFolderId AND p.deletionId IS NULL""")
 	void moveFolder(long fromFolderId, long toFolderId, Instant now);
 
+	@Modifying
+	@Query("UPDATE PlaceJpaEntity p SET p.tagId = :toTagId, p.updatedAt = :now WHERE p.tagId = :fromTagId")
+	void changeTag(long fromTagId, long toTagId, Instant now);
+
 	boolean existsByIdAndRoomIdAndDeletionIdIsNull(long id, long roomId);
 
 	@Query("""
