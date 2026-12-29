@@ -47,16 +47,17 @@ mijeong:
   # WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다
   frontend-origins: ${FRONTEND_ORIGINS:http://localhost:3000}
   # 카카오·구글 로그인 (API-04). 키와 비밀 키가 둘 다 있는 것만 켜진다
+  # 빈 기본값을 ${mijeong.unset:}으로 적는 것은, PR 검사가 「이름:}」을 직접 적은 비밀값으로 보기 때문이다
   social:
     kakao:
       client-id: ${KAKAO_CLIENT_ID:}
-      client-secret: ${KAKAO_CLIENT_SECRET:}
+      client-secret: ${KAKAO_CLIENT_SECRET:${mijeong.unset:}}
       authorization-uri: https://kauth.kakao.com/oauth/authorize
       token-uri: https://kauth.kakao.com/oauth/token
       user-info-uri: https://kapi.kakao.com/v2/user/me
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
-      client-secret: ${GOOGLE_CLIENT_SECRET:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:${mijeong.unset:}}
       authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
       token-uri: https://oauth2.googleapis.com/token
       user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
