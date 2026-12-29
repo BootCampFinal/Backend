@@ -29,6 +29,9 @@ public interface RoomMemberRepository {
 	/** 스스로 나간다. 내보낼 때처럼 줄은 지우지 않는다. */
 	void leave(RoomMember member, Instant now);
 
+	/** 나갔거나 내보내진 사람까지 모두. */
+	List<RoomMember> findAllIncludingEnded(long roomId);
+
 	/** 들어온 순서. */
 	List<RoomMember> findAllByRoomId(long roomId);
 

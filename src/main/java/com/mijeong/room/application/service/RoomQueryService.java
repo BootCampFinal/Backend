@@ -53,6 +53,12 @@ class RoomQueryService implements RoomQueryUseCase {
 	}
 
 	@Override
+	public Map<Long, Long> getMemberIds(long roomId) {
+		return roomMemberRepository.findAllIncludingEnded(roomId).stream()
+				.collect(Collectors.toMap(RoomMember::userId, RoomMember::id));
+	}
+
+	@Override
 	public RoomDetailView getDetail(long roomId, long userId) {
 		RoomMember me = roomAccess.requireMember(roomId, userId);
 		Room room = getRoom(roomId);
