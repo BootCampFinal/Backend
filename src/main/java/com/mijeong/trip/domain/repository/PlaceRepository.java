@@ -1,6 +1,7 @@
 package com.mijeong.trip.domain.repository;
 
 import com.mijeong.trip.domain.model.Place;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -10,6 +11,9 @@ public interface PlaceRepository {
 
 	/** 새 번호를 돌려준다. */
 	long add(Place place);
+
+	/** 삭제 기록을 달아 숨긴다. */
+	void hide(long placeId, long deletionId, Instant now);
 
 	/** 담은 순서. */
 	List<Place> findAllByRoomId(long roomId);

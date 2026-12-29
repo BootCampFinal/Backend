@@ -9,15 +9,22 @@ import com.mijeong.trip.application.port.PublicPlacePort.FoundPlace;
 import com.mijeong.trip.application.port.RoomPort;
 import com.mijeong.trip.application.usecase.AddedView;
 import com.mijeong.trip.application.usecase.PlaceCommandUseCase;
+import com.mijeong.trip.application.usecase.RemovedView;
+import com.mijeong.trip.domain.model.Deletion;
 import com.mijeong.trip.domain.model.Folder;
+import com.mijeong.trip.domain.model.Itinerary;
 import com.mijeong.trip.domain.model.Place;
 import com.mijeong.trip.domain.model.PlaceSource;
+import com.mijeong.trip.domain.model.PlanItem;
 import com.mijeong.trip.domain.model.Tag;
 import com.mijeong.trip.domain.model.TagCode;
+import com.mijeong.trip.domain.repository.DeletionRepository;
 import com.mijeong.trip.domain.repository.FolderRepository;
+import com.mijeong.trip.domain.repository.ItineraryRepository;
 import com.mijeong.trip.domain.repository.PlaceRepository;
 import com.mijeong.trip.domain.repository.TagRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -32,6 +39,8 @@ class PlaceCommandService implements PlaceCommandUseCase {
 	private final PlaceRepository placeRepository;
 	private final FolderRepository folderRepository;
 	private final TagRepository tagRepository;
+	private final ItineraryRepository itineraryRepository;
+	private final DeletionRepository deletionRepository;
 	private final RoomPort roomPort;
 	private final PublicPlacePort publicPlacePort;
 	private final Clock clock;
@@ -58,6 +67,23 @@ class PlaceCommandService implements PlaceCommandUseCase {
 		}
 		long placeId = placeRepository.add(place);
 		return new AddedView(placeId, roomPort.raiseVersion(roomId));
+	}
+
+	@Override
+	public RemovedView deletePlace(long roomId, long userId, long placeId) {
+		int tripDays = roomPort.lockForEdit(roomId, userId);
+		// 잠근 뒤에 보므로 두 사람이 동시에 지워도 삭제 기록은 하나만 생긴다
+		if (!placeRepository.existsInRoom(roomId, placeId)) {
+			throw new BusinessException(ErrorCode.NOT_FOUND);
+		}
+		Instant now = clock.instant();
+		List<PlanItem> moved = new Itinerary(roomId, tripDays, itineraryRepository.findAllByRoomId(roomId))
+				.removePlace(placeId, now);
+		long undoId = deletionRepository.add(Deletion.ofPlace(roomId, userId, placeId, now));
+		placeRepository.hide(placeId, undoId, now);
+		itineraryRepository.hideByPlace(placeId, undoId, now);
+		itineraryRepository.updatePositions(moved);
+		return new RemovedView(undoId, roomPort.raiseVersion(roomId));
 	}
 
 	/** 정하지 않았으면 기본 폴더. 다른 회의실의 폴더는 없는 폴더와 같다 (X-09). */

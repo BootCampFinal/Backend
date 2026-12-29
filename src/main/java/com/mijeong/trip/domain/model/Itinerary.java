@@ -68,6 +68,16 @@ public class Itinerary {
 		return new Change(removed, changed);
 	}
 
+	/** 지우는 후보지의 항목을 모두 빼고 남은 순서를 당긴다. 번호가 바뀐 항목을 돌려준다. */
+	public List<PlanItem> removePlace(long placeId, Instant now) {
+		List<PlanItem> changed = new ArrayList<>();
+		items.stream().filter(item -> item.placeId() == placeId).map(PlanItem::dayNumber).distinct()
+				.forEach(day -> renumber(items.stream()
+						.filter(item -> item.placeId() != placeId && Objects.equals(item.dayNumber(), day)).toList(),
+						day, now, changed));
+		return changed;
+	}
+
 	private PlanItem find(long itemId) {
 		return items.stream().filter(item -> item.id() == itemId).findFirst()
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));

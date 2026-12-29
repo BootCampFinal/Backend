@@ -35,6 +35,11 @@ class ItineraryRepositoryAdapter implements ItineraryRepository {
 	}
 
 	@Override
+	public void hideByPlace(long placeId, long deletionId, Instant now) {
+		planItems.hideByPlace(placeId, deletionId, now);
+	}
+
+	@Override
 	public List<PlanItem> findAllByRoomId(long roomId) {
 		return planItems.findVisible(roomId).stream().map(PlanItemJpaEntity::toDomain).toList();
 	}
