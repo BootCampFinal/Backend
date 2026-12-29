@@ -16,6 +16,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,9 +29,12 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -38,6 +42,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** 카카오와 구글 대신 가짜 제공자를 띄워, 브라우저처럼 주소를 따라가며 로그인한다. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ExtendWith(OutputCaptureExtension.class)
 class SocialLoginTest {
 
 	/** 인가 코드를 토큰으로 그대로 돌려주고, 그 토큰의 계정 정보를 돌려준다. */
@@ -103,6 +108,32 @@ class SocialLoginTest {
 		HttpResponse<String> response = get("/oauth2/authorization/naver", null);
 
 		assertThat(response.headers().firstValue("Location")).contains("http://localhost:3000/login?error=LOGIN_FAILED");
+	}
+
+	@Test
+	void 로그인_전에_생긴_세션은_10분만_남고_로그인한_세션은_14일_남는다() throws Exception {
+		String started = session(start("kakao"));
+		assertThat(lifetime(started)).isEqualTo(600);
+
+		Login login = login("kakao", kakao(id(), "영희", null, false));
+		assertThat(lifetime(login.cookie())).isEqualTo(1_209_600);
+
+		// 로그인한 사람이 다시 시작해도 그 세션은 줄지 않는다
+		get("/oauth2/authorization/google", login.cookie());
+		assertThat(lifetime(login.cookie())).isEqualTo(1_209_600);
+		assertThat(status("/api/rooms", login.cookie())).isEqualTo(200);
+		jdbc.update("DELETE FROM SPRING_SESSION WHERE SESSION_ID = ?", sessionId(started));
+	}
+
+	@Test
+	void 실패하면_원인을_로그에_남기고_받은_값으로_줄을_만들지_않는다(CapturedOutput output) throws Exception {
+		HttpResponse<String> start = start("kakao");
+		String state = query(start.headers().firstValue("Location").orElseThrow()).get("state");
+
+		get("/login/oauth2/code/kakao?error=" + encode("access_denied\n가짜 줄") + "&state=" + encode(state),
+				session(start));
+
+		assertThat(output).contains("소셜 로그인 실패: /login/oauth2/code/kakao access_denied?????");
 	}
 
 	@Test
@@ -256,9 +287,13 @@ class SocialLoginTest {
 		HttpResponse<String> end = get("/login/oauth2/code/" + provider + "?code=" + code + "&state=" + encode(state),
 				before);
 		String after = session(end);
-		// 로그인하기 전의 세션 번호를 이어 쓰지 않는다
-		assertThat(after).isNotEqualTo(before);
-		return new Login(end.headers().firstValue("Location").orElseThrow(), after == null ? before : after);
+		String location = end.headers().firstValue("Location").orElseThrow();
+		if (location.endsWith("/login")) {
+			// 로그인하기 전의 세션 번호를 이어 쓰지 않는다 (세션 고정 공격). 새 쿠키가 와야 하고, 옛 쿠키로는 들어갈 수 없다
+			assertThat(after).isNotNull().isNotEqualTo(before);
+			assertThat(status("/api/rooms", before)).isEqualTo(401);
+		}
+		return new Login(location, after == null ? before : after);
 	}
 
 	private HttpResponse<String> start(String provider) throws Exception {
@@ -335,6 +370,15 @@ class SocialLoginTest {
 	private int principal(long userId) {
 		return jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME = ?", Integer.class,
 				String.valueOf(userId));
+	}
+
+	private static String sessionId(String cookie) {
+		return new String(Base64.getDecoder().decode(cookie.substring("SESSION=".length())), StandardCharsets.UTF_8);
+	}
+
+	private int lifetime(String cookie) {
+		return jdbc.queryForObject("SELECT MAX_INACTIVE_INTERVAL FROM SPRING_SESSION WHERE SESSION_ID = ?",
+				Integer.class, sessionId(cookie));
 	}
 
 	private static String kakao(String id, String name, String email, boolean verified) {

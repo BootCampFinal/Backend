@@ -42,13 +42,17 @@ class SecurityConfig {
 			http.oauth2Login(oauth -> oauth
 					.clientRegistrationRepository(clients)
 					.authorizationEndpoint(endpoint -> endpoint
-							.authorizationRequestResolver(new KnownClientResolver(clients)))
+							.authorizationRequestResolver(new KnownClientResolver(clients))
+							.authorizationRequestRepository(new ShortLivedAuthorizationRequests()))
 					// 카카오와 구글의 토큰은 로그인할 때만 쓰고 남기지 않는다
 					.authorizedClientRepository(new DiscardingAuthorizedClients())
 					.loginPage("/login")
 					.userInfoEndpoint(userInfo -> userInfo.userService(socialUserService))
 					.successHandler(socialSuccess)
 					.failureHandler(socialFailure));
+			// 로그인에 성공하면 LoginSession이 세션을 버리고 새로 만든다. 기본 동작처럼 그 앞에서 번호를 한 번 바꾸면, 저장되기
+			// 전이라 옛 세션이 지워지지 않고 로그인 상태가 옛 번호에 남는다 (세션 고정 공격)
+			http.sessionManagement(session -> session.sessionFixation(fixation -> fixation.none()));
 		}
 		return http
 				// 여기 적지 않은 주소는 모두 로그인해야 한다. 08 1장에서 권한이 「누구나」인 API만 더한다

@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class SocialLoginHandler implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
+
+	private static final Logger log = LoggerFactory.getLogger(SocialLoginHandler.class);
 
 	private final LoginSession loginSession;
 	private final FrontendAddress frontend;
@@ -36,9 +40,18 @@ class SocialLoginHandler implements AuthenticationSuccessHandler, Authentication
 	@Override
 	public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
 			AuthenticationException exception) throws IOException {
-		boolean conflict = exception instanceof OAuth2AuthenticationException oauth
-				&& oauth.getError().getErrorCode().equals(ErrorCode.CONFLICT.name());
+		String error = exception instanceof OAuth2AuthenticationException oauth ? oauth.getError().getErrorCode()
+				: exception.getClass().getSimpleName();
+		boolean conflict = error.equals(ErrorCode.CONFLICT.name());
+		// 키를 잘못 넣은 것 같은 원인을 서버에서 알 수 있게 남긴다. 설명 문구에는 받은 값이 섞일 수 있어 남기지 않는다
+		log.warn("소셜 로그인 실패: {} {}", forLog(request.getRequestURI()), forLog(error));
 		ErrorCode code = conflict ? ErrorCode.CONFLICT : ErrorCode.LOGIN_FAILED;
 		response.sendRedirect(frontend.url("/login?error=" + code.name()));
+	}
+
+	/** 주소와 오류 이름은 보낸 쪽이 정할 수 있어, 로그에 가짜 줄을 만들지 못하게 거른다. */
+	private static String forLog(String text) {
+		String safe = text.replaceAll("[^A-Za-z0-9_/-]", "?");
+		return safe.length() > 80 ? safe.substring(0, 80) : safe;
 	}
 }
