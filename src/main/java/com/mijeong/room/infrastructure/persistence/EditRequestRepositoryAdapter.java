@@ -37,6 +37,11 @@ class EditRequestRepositoryAdapter implements EditRequestRepository {
 	}
 
 	@Override
+	public Optional<EditRequest> findLatest(long roomId, long memberId) {
+		return requests.findFirstByRoomIdAndMemberIdOrderByIdDesc(roomId, memberId).map(EditRequestJpaEntity::toDomain);
+	}
+
+	@Override
 	public List<EditRequest> findAllPending(long roomId) {
 		return requests.findByRoomIdAndStatusOrderById(roomId, PENDING).stream().map(EditRequestJpaEntity::toDomain)
 				.toList();

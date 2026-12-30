@@ -143,6 +143,60 @@ class MemberApiTest {
 	}
 
 	@Test
+	void 요청한_뷰어에게만_기다리는_중이라고_보이고_다시_읽어도_같다() throws Exception {
+		assertThat(myEditRequest(minsu).isNull()).isTrue();
+
+		long requestId = request(minsu).data("/id").asLong();
+
+		for (int read = 0; read < 2; read++) {
+			assertThat(myEditRequest(minsu)).isEqualTo(myEditRequestOf(requestId, "PENDING"));
+		}
+		for (long other : List.of(younghee, cheolsu, sujin)) {
+			assertThat(myEditRequest(other).isNull()).isTrue();
+		}
+		assertThat(editRequests(minsu)).isEmpty();
+	}
+
+	@Test
+	void 거절되면_REJECTED가_오고_다시_요청하면_PENDING으로_바뀐다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+		long sujinRequest = request(sujin).data("/id").asLong();
+
+		long rejected = decide(younghee, requestId, REJECT).data("/version").asLong();
+
+		// 거절 전 버전을 가진 화면이 새 상태를 받는다
+		assertThat(api.get(minsu, "/api/rooms/" + roomId + "/state?since=" + (rejected - 1)).data("/myEditRequest"))
+				.isEqualTo(myEditRequestOf(requestId, "REJECTED"));
+		assertThat(api.get(minsu, "/api/rooms/" + roomId + "/state?since=" + rejected).data("/myEditRequest").isNull())
+				.isTrue();
+		assertThat(myEditRequest(sujin)).isEqualTo(myEditRequestOf(sujinRequest, "PENDING"));
+
+		long again = request(minsu).data("/id").asLong();
+
+		assertThat(myEditRequest(minsu)).isEqualTo(myEditRequestOf(again, "PENDING"));
+	}
+
+	@Test
+	void 허용되었거나_취소된_요청은_보이지_않고_편집자에게는_거절된_요청도_보이지_않는다() throws Exception {
+		long requestId = request(minsu).data("/id").asLong();
+		decide(younghee, requestId, ALLOW).data("/version");
+		assertThat(myEditRequest(minsu).isNull()).isTrue();
+		// 허용으로 편집자가 된 뒤 다시 뷰어가 되어도 끝난 요청이다
+		changeRole(younghee, minsu, VIEWER).data("/version");
+		assertThat(myEditRequest(minsu).isNull()).isTrue();
+
+		decide(younghee, request(sujin).data("/id").asLong(), REJECT).data("/version");
+		changeRole(younghee, sujin, EDITOR).data("/version");
+		assertThat(myEditRequest(sujin).isNull()).isTrue();
+
+		request(minsu).data("/id");
+		String code = inviteCode();
+		leave(minsu).data("");
+		join(minsu, code).data("");
+		assertThat(myEditRequest(minsu).isNull()).isTrue();
+	}
+
+	@Test
 	void 여러_명이_동시에_요청하면_모두_먼저_온_순서로_보이고_따로_답할_수_있다() throws Exception {
 		List<Result> results = releaseTogether(() -> request(minsu), () -> request(sujin));
 
@@ -497,6 +551,14 @@ class MemberApiTest {
 		JsonNode requests = api.get(userId, "/api/rooms/" + roomId + "/state").data("/editRequests");
 		assertThat(requests.isArray()).isTrue();
 		return requests.valueStream().toList();
+	}
+
+	private JsonNode myEditRequest(long userId) throws Exception {
+		return api.get(userId, "/api/rooms/" + roomId + "/state").data("/myEditRequest");
+	}
+
+	private JsonNode myEditRequestOf(long requestId, String status) {
+		return json.readTree("{\"id\": %d, \"status\": \"%s\"}".formatted(requestId, status));
 	}
 
 	/** 회의실 줄을 잠가 요청이 모두 기다리게 한 뒤 함께 풀어 준다. */

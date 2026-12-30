@@ -18,6 +18,9 @@ public interface EditRequestRepository {
 	/** 이 일행이 답을 기다리는 요청. 하나뿐이다 (T-25). */
 	Optional<EditRequest> findPending(long roomId, long memberId);
 
+	/** 이 일행이 가장 나중에 보낸 요청. 상태는 가리지 않는다. */
+	Optional<EditRequest> findLatest(long roomId, long memberId);
+
 	/** 답을 기다리는 요청 모두. 먼저 요청한 순서. */
 	List<EditRequest> findAllPending(long roomId);
 }

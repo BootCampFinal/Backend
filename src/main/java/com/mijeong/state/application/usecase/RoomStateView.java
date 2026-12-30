@@ -16,13 +16,15 @@ public record RoomStateView(
 		@Nullable StateRoom room,
 		@Nullable List<StateMember> members,
 		@Nullable List<StateEditRequest> editRequests,
+		@Nullable StateMyEditRequest myEditRequest,
 		@Nullable List<FolderView> folders,
 		@Nullable List<TagView> tags,
 		@Nullable List<StatePlace> places,
 		@Nullable List<StatePlanItem> planItems) {
 
 	public static RoomStateView unchanged(long version, List<Long> onlineMemberIds) {
-		return new RoomStateView(false, version, onlineMemberIds, null, null, null, null, null, null, null, null);
+		return new RoomStateView(false, version, onlineMemberIds, null, null, null, null, null, null, null, null,
+				null);
 	}
 
 	public record StateRoom(long id, String name, @Nullable String description, String country,
@@ -33,6 +35,10 @@ public record RoomStateView(
 	}
 
 	public record StateEditRequest(long id, long memberId, Instant createdAt) {
+	}
+
+	/** 뷰어인 내 요청이 PENDING이거나 REJECTED일 때만 있다. */
+	public record StateMyEditRequest(long id, String status) {
 	}
 
 	public record StatePlace(long id, long folderId, long tagId, String name, @Nullable String address,

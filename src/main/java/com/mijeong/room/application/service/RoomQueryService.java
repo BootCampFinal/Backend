@@ -7,7 +7,9 @@ import com.mijeong.room.application.usecase.MyRoomsView.MyRoomView;
 import com.mijeong.room.application.usecase.RoomDetailView;
 import com.mijeong.room.application.usecase.RoomDetailView.EditRequestView;
 import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
+import com.mijeong.room.application.usecase.RoomDetailView.MyEditRequestView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
+import com.mijeong.room.domain.model.EditRequestStatus;
 import com.mijeong.room.domain.model.Room;
 import com.mijeong.room.domain.model.RoomInfo;
 import com.mijeong.room.domain.model.RoomMember;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,7 +64,8 @@ class RoomQueryService implements RoomQueryUseCase {
 				.map(member -> new MemberView(member.id(), member.userId(), member.role().name()))
 				.toList();
 		return new RoomDetailView(room.getId(), info.name(), info.description(), room.getCountry(), info.startDate(),
-				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members, findEditRequests(me));
+				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members, findEditRequests(me),
+				findMyEditRequest(me));
 	}
 
 	private List<EditRequestView> findEditRequests(RoomMember me) {
@@ -71,6 +75,18 @@ class RoomQueryService implements RoomQueryUseCase {
 		return editRequestRepository.findAllPending(me.roomId()).stream()
 				.map(request -> new EditRequestView(request.id(), request.memberId(), request.createdAt()))
 				.toList();
+	}
+
+	/** 허용된 요청과 나가면서 취소된 요청은 알릴 것이 없다. */
+	private @Nullable MyEditRequestView findMyEditRequest(RoomMember me) {
+		if (me.role() != RoomRole.VIEWER) {
+			return null;
+		}
+		return editRequestRepository.findLatest(me.roomId(), me.id())
+				.filter(request -> request.status() == EditRequestStatus.PENDING
+						|| request.status() == EditRequestStatus.REJECTED)
+				.map(request -> new MyEditRequestView(request.id(), request.status().name()))
+				.orElse(null);
 	}
 
 	@Override
