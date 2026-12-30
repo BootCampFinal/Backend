@@ -1,6 +1,7 @@
 package com.mijeong.user.infrastructure.persistence;
 
 import com.mijeong.user.domain.model.DuplicateEmailException;
+import com.mijeong.user.domain.model.SocialAccount;
 import com.mijeong.user.domain.model.User;
 import com.mijeong.user.domain.repository.UserRepository;
 import java.util.Collection;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Repository;
 class UserRepositoryAdapter implements UserRepository {
 
 	private final SpringDataUserRepository users;
+	private final SpringDataSocialAccountRepository socialAccounts;
 
 	@Override
 	public Optional<User> findById(long id) {
@@ -42,6 +44,17 @@ class UserRepositoryAdapter implements UserRepository {
 			}
 			throw e;
 		}
+	}
+
+	@Override
+	public Optional<User> findBySocialAccount(SocialAccount account) {
+		return socialAccounts.findByProviderAndProviderUserId(account.provider().name(), account.providerUserId())
+				.flatMap(linked -> findById(linked.getUserId()));
+	}
+
+	@Override
+	public void link(long userId, SocialAccount account) {
+		socialAccounts.saveAndFlush(SocialAccountJpaEntity.of(userId, account));
 	}
 
 	@Override

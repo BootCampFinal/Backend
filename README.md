@@ -15,9 +15,13 @@
 | `SPRING_DATASOURCE_USERNAME` | `root` | MySQL 사용자 |
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/mijeong?createDatabaseIfNotExist=true` | `mijeong` DB가 없으면 만든다 |
 | `SPRINGDOC_APIDOCS_ENABLED` | `false` | `true`면 API 문서를 연다. 배포한 서버에는 넣지 않는다 |
-| `FRONTEND_ORIGINS` | `http://localhost:3000` | WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다. 배포한 서버에는 실제 화면 주소를 넣는다 |
+| `FRONTEND_ORIGINS` | `http://localhost:3000` | WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다. 첫 번째 주소는 소셜 로그인이 끝난 뒤 돌아갈 곳이다. 배포한 서버에는 실제 화면 주소를 넣는다 |
+| `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 없음 | 카카오 로그인의 REST API 키와 Client Secret. 둘 다 있어야 켜진다 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | 없음 | 구글 로그인의 OAuth 클라이언트 ID와 비밀번호. 둘 다 있어야 켜진다 |
 | `TOUR_API_KEY` | 없음 | TourAPI 인증키(Decoding 키). 관광지를 새 자료로 바꿀 때만 필요하다. 평소에는 넣지 않는다 |
 | `PLACE_SEED` | `true` | 서버를 켤 때 장소 자료가 비어 있으면 채운다. `false`면 채우지 않는다 |
+
+카카오와 구글 로그인을 쓰려면 각 개발자 사이트에 돌아올 주소(Redirect URI)를 `화면 주소/login/oauth2/code/kakao`, `화면 주소/login/oauth2/code/google`로 등록한다. 개발할 때는 `http://localhost:3000`이다. 화면 서버가 `/oauth2`와 `/login/oauth2`를 이 서버로 넘겨줘야 한다.
 
 ### IntelliJ
 
