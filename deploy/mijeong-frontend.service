@@ -1,0 +1,14 @@
+[Unit]
+Description=Mijeong Frontend
+After=network.target
+
+[Service]
+User=mijeong
+WorkingDirectory=/home/mijeong/frontend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1 -p 3000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
