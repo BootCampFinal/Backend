@@ -42,6 +42,12 @@ class ChangeLogRepositoryAdapter implements ChangeLogRepository {
 	}
 
 	@Override
+	public boolean existsRemovalAfter(long roomId, String targetType, long targetId, long id) {
+		return logs.existsByRoomIdAndTargetTypeAndTargetIdAndActionInAndIdGreaterThan(roomId, targetType, targetId,
+				List.of("DELETE", "UNDO"), id);
+	}
+
+	@Override
 	public List<ChangeLog> findRecent(long roomId, @Nullable Long before, int limit) {
 		List<ChangeLogJpaEntity> found = before == null
 				? logs.findByRoomIdOrderByIdDesc(roomId, Limit.of(limit))

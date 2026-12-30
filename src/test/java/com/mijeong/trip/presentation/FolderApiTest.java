@@ -202,6 +202,15 @@ class FolderApiTest {
 	}
 
 	@Test
+	void 이미_이름이_겹친_폴더도_자기_이름은_그대로_저장할_수_있다() throws Exception {
+		create("맛집").data("/id");
+		long later = create("야경").data("/id").asLong();
+		jdbc.update("UPDATE folders SET name = '맛집' WHERE id = ?", later);
+
+		rename(later, "맛집").data("/version");
+	}
+
+	@Test
 	void 두_사람이_동시에_같은_이름을_만들면_하나만_만들어진다() throws Exception {
 		List<Callable<Integer>> requests = List.of(() -> create("맛집").status(),
 				() -> api.post(chulsoo, "/api/rooms/" + roomId + "/folders", "{\"name\": \"맛집\"}").status());

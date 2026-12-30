@@ -32,7 +32,11 @@ class ChangeCommandService implements ChangeCommandUseCase {
 		}
 		ChangeLog last = next.isMergeable()
 				? changeLogRepository.findLast(next.roomId(), next.targetType(), next.targetId(), next.field())
-						.filter(each -> each.canMerge(next)).orElse(null)
+						.filter(each -> each.canMerge(next))
+						// 지우거나 되돌리기 전의 줄에 합치면 목록의 순서가 어긋난다
+						.filter(each -> !changeLogRepository.existsRemovalAfter(each.roomId(), each.targetType(),
+								each.targetId(), each.id()))
+						.orElse(null)
 				: null;
 		if (last == null) {
 			changeLogRepository.add(next);

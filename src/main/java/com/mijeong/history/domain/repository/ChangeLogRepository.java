@@ -19,6 +19,9 @@ public interface ChangeLogRepository {
 	/** 같은 것의 같은 칸에 마지막으로 적은 줄. */
 	Optional<ChangeLog> findLast(long roomId, String targetType, long targetId, String field);
 
+	/** 이 줄보다 뒤에 같은 것을 지우거나 되돌린 기록이 있는가. */
+	boolean existsRemovalAfter(long roomId, String targetType, long targetId, long id);
+
 	/**
 	 * 번호가 큰 것부터 가져온다.
 	 *

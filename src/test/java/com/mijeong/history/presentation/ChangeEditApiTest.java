@@ -86,6 +86,19 @@ class ChangeEditApiTest {
 		assertThat(since(1)).isEmpty();
 	}
 
+	@Test
+	void 지웠다가_되돌린_뒤에_고친_것은_앞의_줄에_합치지_않는다() throws Exception {
+		editPlace("{\"name\": \"광안리\"}");
+		undo(remove("/places/" + placeId));
+		editPlace("{\"name\": \"송정\"}");
+
+		assertThat(since(1)).containsExactly(
+				"영희 UPDATE PLACE 광안리 name 해운대 광안리",
+				"영희 DELETE PLACE 광안리 null null null",
+				"영희 UNDO PLACE 광안리 null null null",
+				"영희 UPDATE PLACE 송정 name 광안리 송정");
+	}
+
 	/** T-75 */
 	@Test
 	void 두_날짜에_담긴_후보지를_지우면_삭제_한_줄이고_되돌리면_되돌린_한_줄이다() throws Exception {

@@ -62,7 +62,9 @@ class FolderCommandService implements FolderCommandUseCase {
 		Folder folder = findFolder(folderRepository.findAllByRoomId(roomId), folderId);
 		Folder renamed = folder.rename(name, clock.instant());
 		// 자기 이름은 그대로 저장할 수 있고 대소문자만 바꿀 수도 있다
-		if (folderRepository.findByName(roomId, renamed.name()).filter(other -> other.id() != folderId).isPresent()) {
+		// 이름이 그대로면 보지 않는다. 전에 만든 같은 이름의 폴더가 있을 수 있다
+		if (!renamed.name().equals(folder.name())
+				&& folderRepository.findByName(roomId, renamed.name()).filter(other -> other.id() != folderId).isPresent()) {
 			throw duplicatedName();
 		}
 		folderRepository.rename(renamed);

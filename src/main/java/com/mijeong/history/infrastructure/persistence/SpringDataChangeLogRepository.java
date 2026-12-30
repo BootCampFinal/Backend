@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.Query;
 
 interface SpringDataChangeLogRepository extends JpaRepository<ChangeLogJpaEntity, Long> {
 
+	boolean existsByRoomIdAndTargetTypeAndTargetIdAndActionInAndIdGreaterThan(long roomId, String targetType,
+			long targetId, List<String> actions, long id);
+
 	@Modifying
 	@Query("DELETE FROM ChangeLogJpaEntity c WHERE c.roomId = :roomId")
 	void deleteAllByRoomId(long roomId);
