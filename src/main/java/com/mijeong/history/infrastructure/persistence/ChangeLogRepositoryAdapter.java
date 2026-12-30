@@ -42,9 +42,9 @@ class ChangeLogRepositoryAdapter implements ChangeLogRepository {
 	}
 
 	@Override
-	public boolean existsRemovalAfter(long roomId, String targetType, long targetId, long id) {
-		return logs.existsByRoomIdAndTargetTypeAndTargetIdAndActionInAndIdGreaterThan(roomId, targetType, targetId,
-				List.of("DELETE", "UNDO"), id);
+	public boolean existsRemovalAfter(ChangeLog log) {
+		return logs.countRemovalsAfter(log.roomId(), log.targetType(), log.targetId(), log.typesThatBlockMerge(),
+				log.id()) > 0;
 	}
 
 	@Override

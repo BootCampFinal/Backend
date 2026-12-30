@@ -96,7 +96,7 @@ class UndoCommandService implements UndoCommandUseCase {
 		long folderId = folders.stream().anyMatch(folder -> folder.id() == place.folderId()) ? place.folderId()
 				: defaultFolderId(folders);
 		placeRepository.restore(place.id(), folderId, now);
-		restoreItems(roomId, tripDays, itineraryRepository.findHidden(undoId), Set.of(), now);
+		restoreItems(roomId, tripDays, undoId, itineraryRepository.findHidden(undoId), Set.of(), now);
 	}
 
 	private void restorePlanItem(long roomId, int tripDays, long undoId, Instant now) {
@@ -104,7 +104,7 @@ class UndoCommandService implements UndoCommandUseCase {
 		if (hidden.stream().anyMatch(item -> !placeRepository.existsInRoom(roomId, item.placeId()))) {
 			throw new BusinessException(ErrorCode.CONFLICT, "후보지가 삭제되어 되돌릴 수 없습니다.");
 		}
-		restoreItems(roomId, tripDays, hidden, Set.of(), now);
+		restoreItems(roomId, tripDays, undoId, hidden, Set.of(), now);
 	}
 
 	/**
@@ -133,15 +133,21 @@ class UndoCommandService implements UndoCommandUseCase {
 			// 빼고 되돌린 것과 따로 지운 후보지도 나중에 되돌리면 합친 폴더로 가게 한다
 			placeRepository.moveAllToFolder(folderId, targetId, now);
 		}
-		restoreItems(roomId, tripDays, itineraryRepository.findHidden(undoId), skipped, now);
+		restoreItems(roomId, tripDays, undoId, itineraryRepository.findHidden(undoId), skipped, now);
 	}
 
-	private void restoreItems(long roomId, int tripDays, List<PlanItem> hidden, Set<Long> skippedPlaceIds, Instant now) {
+	private void restoreItems(long roomId, int tripDays, long undoId, List<PlanItem> hidden, Set<Long> skippedPlaceIds,
+			Instant now) {
 		// 지금 보이는 일정에 끼워 넣어야 하므로 다시 보이게 하기 전에 읽는다
 		Itinerary itinerary = new Itinerary(roomId, tripDays, itineraryRepository.findAllByRoomId(roomId));
-		itineraryRepository.updatePositions(itinerary.restore(hidden, skippedPlaceIds, now));
-		itineraryRepository.restore(hidden.stream().filter(item -> !skippedPlaceIds.contains(item.placeId()))
-				.map(PlanItem::id).toList(), now);
+		Itinerary.Repositioned repositioned = itinerary.reposition(hidden, skippedPlaceIds,
+				itineraryRepository.findHiddenAfter(roomId, undoId), now);
+		itineraryRepository.updatePositions(repositioned.moved());
+		// 다시 센 순서가 숨긴 때의 순서와 같아도 저장해야 하므로 먼저 모두 적는다
+		itineraryRepository.updatePositions(repositioned.restored());
+		itineraryRepository.updatePositions(itinerary.restore(repositioned.restored(), skippedPlaceIds, now));
+		itineraryRepository.restore(repositioned.restored().stream()
+				.filter(item -> !skippedPlaceIds.contains(item.placeId())).map(PlanItem::id).toList(), now);
 	}
 
 	private static long defaultFolderId(List<Folder> folders) {

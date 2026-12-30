@@ -34,6 +34,12 @@ interface SpringDataPlanItemRepository extends JpaRepository<PlanItemJpaEntity, 
 			ORDER BY i.dayNumber NULLS LAST, i.position, i.id""")
 	List<PlanItemJpaEntity> findHidden(long deletionId);
 
+	@Query("""
+			SELECT i FROM PlanItemJpaEntity i WHERE i.roomId = :roomId AND i.deletionId IN
+			(SELECT d.id FROM DeletionJpaEntity d WHERE d.roomId = :roomId AND d.id > :deletionId AND d.undoneAt IS NULL)
+			ORDER BY i.deletionId, i.dayNumber NULLS LAST, i.position, i.id""")
+	List<PlanItemJpaEntity> findHiddenAfter(long roomId, long deletionId);
+
 	@Modifying
 	@Query("UPDATE PlanItemJpaEntity i SET i.deletionId = NULL, i.updatedAt = :now WHERE i.id IN :ids")
 	void restore(Collection<Long> ids, Instant now);

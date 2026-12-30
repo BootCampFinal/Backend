@@ -303,6 +303,34 @@ class UndoApiTest {
 		assertThat(positions(1)).containsExactly(0, 1);
 	}
 
+	@Test
+	void 같은_날_일정을_지운_순서대로_되돌려도_순서가_그대로다() throws Exception {
+		long place = api.post(younghee, "/api/rooms/" + roomId + "/places",
+				"{\"type\": \"PIN\", \"name\": \"해운대\", \"latitude\": 35.1, \"longitude\": 129.1}").data("/id").asLong();
+		List<Long> items = new ArrayList<>();
+		for (int i = 0; i < 4; i++) {
+			items.add(api.post(younghee, "/api/rooms/" + roomId + "/plan-items",
+					"{\"placeId\": " + place + ", \"dayNumber\": 1}").data("/id").asLong());
+		}
+		// 앞의 것부터, 그리고 뒤의 것을 먼저 지우는 두 가지
+		List<List<Integer>> threes = List.of(List.of(0, 1, 2), List.of(0, 2, 1), List.of(1, 0, 2), List.of(1, 2, 0),
+				List.of(2, 0, 1), List.of(2, 1, 0));
+		// 세 개를 지우는 순서와 되돌리는 순서의 모든 짝
+		for (List<Integer> deleting : List.of(List.of(0, 1, 2), List.of(1, 0, 2), List.of(2, 0, 3), List.of(3, 1, 0))) {
+			for (List<Integer> undoing : threes) {
+				List<Long> undoIds = new ArrayList<>();
+				for (int index : deleting) {
+					undoIds.add(api.delete(younghee, "/api/rooms/" + roomId + "/plan-items/" + items.get(index))
+							.data("/undoId").asLong());
+				}
+				for (int index : undoing) {
+					undo(younghee, undoIds.get(index)).data("/version");
+				}
+				assertThat(day(1)).as("지운 순서 %s, 되돌린 순서 %s", deleting, undoing).containsExactlyElementsOf(items);
+			}
+		}
+	}
+
 	private static List<Integer> together(Callable<Integer> first, Callable<Integer> second) throws Exception {
 		List<Integer> statuses = new ArrayList<>();
 		try (ExecutorService pool = Executors.newFixedThreadPool(2)) {

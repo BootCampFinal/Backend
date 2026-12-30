@@ -155,6 +155,49 @@ class ChangeEditApiTest {
 				"영희 UPDATE ROOM 제주 endDate 2027-01-03 2027-01-02");
 	}
 
+	@Test
+	void 후보지를_지웠다가_되돌린_뒤에_고친_일정_메모는_앞의_줄에_합치지_않는다() throws Exception {
+		long itemId = addItem(1);
+		api.patch(younghee, url("/plan-items/" + itemId), "{\"memo\": \"일출\"}").data("/version");
+		undo(remove("/places/" + placeId));
+		api.patch(younghee, url("/plan-items/" + itemId), "{\"memo\": \"산책\"}").data("/version");
+
+		assertThat(since(2)).containsExactly(
+				"영희 UPDATE PLAN_ITEM 해운대 memo null 일출",
+				"영희 DELETE PLACE 해운대 null null null",
+				"영희 UNDO PLACE 해운대 null null null",
+				"영희 UPDATE PLAN_ITEM 해운대 memo 일출 산책");
+	}
+
+	@Test
+	void 폴더를_지웠다가_되돌린_뒤에_고친_후보지는_앞의_줄에_합치지_않는다() throws Exception {
+		long folderId = create("/folders", "맛집");
+		editPlace("{\"folderId\": " + folderId + "}");
+		editPlace("{\"name\": \"광안리\"}");
+		undo(remove("/folders/" + folderId));
+		editPlace("{\"name\": \"송정\"}");
+
+		assertThat(since(3)).containsExactly(
+				"영희 UPDATE PLACE 광안리 name 해운대 광안리",
+				"영희 DELETE FOLDER 맛집 null null null",
+				"영희 UNDO FOLDER 맛집 null null null",
+				"영희 UPDATE PLACE 송정 name 광안리 송정");
+	}
+
+	@Test
+	void 태그가_지워진_뒤에_고른_태그는_앞의_줄에_합치지_않는다() throws Exception {
+		long night = create("/tags", "야경");
+		long walk = create("/tags", "산책");
+		editPlace("{\"tagId\": " + night + "}");
+		api.delete(younghee, url("/tags/" + night)).data("/version");
+		editPlace("{\"tagId\": " + walk + "}");
+
+		assertThat(since(3)).containsExactly(
+				"영희 UPDATE PLACE 해운대 tagId 기타 야경",
+				"영희 DELETE TAG 야경 null null null",
+				"영희 UPDATE PLACE 해운대 tagId 기타 산책");
+	}
+
 	/** 오래된 것부터 앞의 몇 줄을 뺀 나머지. */
 	private List<String> since(int skip) throws Exception {
 		JsonNode items = api.get(younghee, url("/changes")).data("/items");
