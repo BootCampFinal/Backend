@@ -198,6 +198,19 @@ class ChangeEditApiTest {
 				"영희 UPDATE PLACE 해운대 tagId 기타 산책");
 	}
 
+	@Test
+	void 다른_폴더를_지워도_폴더_이름을_이어_고친_것은_한_줄로_합친다() throws Exception {
+		long food = create("/folders", "맛집");
+		long shopping = create("/folders", "쇼핑");
+		api.patch(younghee, url("/folders/" + food), "{\"name\": \"맛집 모음\"}").data("/version");
+		remove("/folders/" + shopping);
+		api.patch(younghee, url("/folders/" + food), "{\"name\": \"제주 맛집\"}").data("/version");
+
+		assertThat(since(3)).containsExactly(
+				"영희 UPDATE FOLDER 제주 맛집 name 맛집 제주 맛집",
+				"영희 DELETE FOLDER 쇼핑 null null null");
+	}
+
 	/** 오래된 것부터 앞의 몇 줄을 뺀 나머지. */
 	private List<String> since(int skip) throws Exception {
 		JsonNode items = api.get(younghee, url("/changes")).data("/items");

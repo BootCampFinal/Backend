@@ -36,7 +36,8 @@ public record ChangeLog(@Nullable Long id, long roomId, long userId, String acti
 			// 태그를 지우면 그 태그의 후보지는 「기타」가 된다
 			return "tagId".equals(field) ? Set.of("FOLDER", "TAG") : Set.of("FOLDER");
 		}
-		return Set.of(targetType);
+		// 같은 것을 지운 것은 따로 확인한다
+		return Set.of();
 	}
 
 	/** 고친 것만 합친다. */

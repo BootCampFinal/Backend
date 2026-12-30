@@ -331,6 +331,49 @@ class UndoApiTest {
 		}
 	}
 
+	@Test
+	void 두_사람이_각자_지운_일정을_어느_순서로_되돌려도_순서가_그대로다() throws Exception {
+		long place = pin("해운대", defaultFolderId);
+		List<Long> items = List.of(item(place), item(place), item(place));
+		for (boolean youngheeFirst : List.of(true, false)) {
+			long first = api.delete(younghee, "/api/rooms/" + roomId + "/plan-items/" + items.get(0)).data("/undoId").asLong();
+			long second = api.delete(chulsoo, "/api/rooms/" + roomId + "/plan-items/" + items.get(1)).data("/undoId").asLong();
+			if (youngheeFirst) {
+				undo(younghee, first).data("/version");
+			}
+			undo(chulsoo, second).data("/version");
+			if (!youngheeFirst) {
+				undo(younghee, first).data("/version");
+			}
+			assertThat(day(1)).as("영희가 먼저 %s", youngheeFirst).containsExactlyElementsOf(items);
+		}
+	}
+
+	@Test
+	void 폴더를_지워_여러_일정이_함께_사라져도_지운_순서대로_되돌리면_순서가_그대로다() throws Exception {
+		long inFolder = pin("해운대", folderId);
+		long outside = pin("광안리", defaultFolderId);
+		List<Long> items = List.of(item(inFolder), item(outside), item(inFolder), item(outside));
+		long folder = api.delete(younghee, "/api/rooms/" + roomId + "/folders/" + folderId).data("/undoId").asLong();
+		long single = api.delete(younghee, "/api/rooms/" + roomId + "/plan-items/" + items.get(1)).data("/undoId").asLong();
+
+		undo(younghee, folder).data("/version");
+		undo(younghee, single).data("/version");
+
+		assertThat(day(1)).containsExactlyElementsOf(items);
+	}
+
+	private long pin(String name, long folder) throws Exception {
+		return api.post(younghee, "/api/rooms/" + roomId + "/places",
+				"{\"type\": \"PIN\", \"name\": \"%s\", \"latitude\": 35.1, \"longitude\": 129.1, \"folderId\": %d}"
+						.formatted(name, folder)).data("/id").asLong();
+	}
+
+	private long item(long place) throws Exception {
+		return api.post(younghee, "/api/rooms/" + roomId + "/plan-items",
+				"{\"placeId\": " + place + ", \"dayNumber\": 1}").data("/id").asLong();
+	}
+
 	private static List<Integer> together(Callable<Integer> first, Callable<Integer> second) throws Exception {
 		List<Integer> statuses = new ArrayList<>();
 		try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
