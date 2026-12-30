@@ -10,5 +10,7 @@ interface SpringDataEditRequestRepository extends JpaRepository<EditRequestJpaEn
 
 	Optional<EditRequestJpaEntity> findByRoomIdAndMemberIdAndStatus(long roomId, long memberId, String status);
 
+	Optional<EditRequestJpaEntity> findFirstByRoomIdAndMemberIdOrderByIdDesc(long roomId, long memberId);
+
 	List<EditRequestJpaEntity> findByRoomIdAndStatusOrderById(long roomId, String status);
 }

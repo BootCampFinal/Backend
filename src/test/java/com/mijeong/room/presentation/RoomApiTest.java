@@ -180,7 +180,7 @@ class RoomApiTest {
 
 		assertThat(state(younghee, roomId, "?since=1").body().at("/data")).isEqualTo(json.readTree("""
 				{"changed": false, "version": 1, "onlineMemberIds": [], "myMemberId": null, "room": null,
-				 "members": null, "editRequests": null, "folders": null, "tags": null, "places": null,
+				 "members": null, "editRequests": null, "myEditRequest": null, "folders": null, "tags": null, "places": null,
 				 "planItems": null}"""));
 		for (String since : List.of("?since=0", "?since=2")) {
 			assertThat(state(younghee, roomId, since).body().at("/data/changed").asBoolean()).as(since).isTrue();

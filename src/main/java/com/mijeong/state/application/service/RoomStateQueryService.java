@@ -4,11 +4,13 @@ import com.mijeong.realtime.application.usecase.PresenceQueryUseCase;
 import com.mijeong.room.application.usecase.RoomDetailView;
 import com.mijeong.room.application.usecase.RoomDetailView.EditRequestView;
 import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
+import com.mijeong.room.application.usecase.RoomDetailView.MyEditRequestView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateQueryUseCase;
 import com.mijeong.state.application.usecase.RoomStateView;
 import com.mijeong.state.application.usecase.RoomStateView.StateEditRequest;
 import com.mijeong.state.application.usecase.RoomStateView.StateMember;
+import com.mijeong.state.application.usecase.RoomStateView.StateMyEditRequest;
 import com.mijeong.state.application.usecase.RoomStateView.StatePlace;
 import com.mijeong.state.application.usecase.RoomStateView.StatePlanItem;
 import com.mijeong.state.application.usecase.RoomStateView.StateRoom;
@@ -58,7 +60,7 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 		Map<Long, String> nicknames = getNicknames(room.members(), plan);
 		return new RoomStateView(true, room.version(), onlineMemberIds, room.myMemberId(), toStateRoom(room),
 				toStateMembers(room.members(), nicknames), toStateEditRequests(room.editRequests()),
-				plan.folders(), plan.tags(), toStatePlaces(plan.places(), nicknames), toStatePlanItems(plan.planItems(), nicknames));
+				toStateMyEditRequest(room.myEditRequest()), plan.folders(), plan.tags(), toStatePlaces(plan.places(), nicknames), toStatePlanItems(plan.planItems(), nicknames));
 	}
 
 	/** 담은 사람은 나갔거나 내보내져 일행에 없을 수 있다 (T-26). */
@@ -79,6 +81,10 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 		return requests.stream()
 				.map(request -> new StateEditRequest(request.id(), request.memberId(), request.createdAt()))
 				.toList();
+	}
+
+	private static @Nullable StateMyEditRequest toStateMyEditRequest(@Nullable MyEditRequestView request) {
+		return request == null ? null : new StateMyEditRequest(request.id(), request.status());
 	}
 
 	private static List<StatePlace> toStatePlaces(List<PlaceView> places, Map<Long, String> nicknames) {
