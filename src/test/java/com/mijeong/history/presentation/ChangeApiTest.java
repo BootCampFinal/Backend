@@ -227,6 +227,24 @@ class ChangeApiTest {
 		jdbc.update("UPDATE users SET nickname = '철이' WHERE id = ?", chulsoo);
 
 		assertThat(changes(younghee).at("/items/0/nickname").asString()).isEqualTo("철이");
+		assertThat(changes(younghee).at("/items/0/memberId").asLong()).isEqualTo(memberId(chulsoo));
+	}
+
+	@Test
+	void 닉네임이_같아도_일행_번호로_구분된다() throws Exception {
+		jdbc.update("UPDATE users SET nickname = '영희' WHERE id = ?", chulsoo);
+		long folder = createFolder("맛집");
+		renameFolder(chulsoo, folder, "카페");
+
+		JsonNode page = changes(younghee);
+
+		assertThat(page.at("/items/0/memberId").asLong()).isEqualTo(memberId(chulsoo));
+		assertThat(page.at("/items/1/memberId").asLong()).isEqualTo(memberId(younghee));
+	}
+
+	private long memberId(long userId) {
+		return jdbc.queryForObject("SELECT id FROM room_members WHERE room_id = ? AND user_id = ?", Long.class, roomId,
+				userId);
 	}
 
 	@Test

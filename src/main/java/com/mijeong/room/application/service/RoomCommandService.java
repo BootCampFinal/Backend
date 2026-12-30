@@ -7,6 +7,7 @@ import com.mijeong.room.application.usecase.RoomCommandUseCase;
 import com.mijeong.room.application.usecase.RoomCreatedView;
 import com.mijeong.room.application.usecase.RoomEditUseCase;
 import com.mijeong.room.application.usecase.RoomEditedView;
+import com.mijeong.room.domain.event.RoomContentChangedEvent;
 import com.mijeong.room.domain.event.RoomDeletedEvent;
 import com.mijeong.room.domain.model.Invite;
 import com.mijeong.room.domain.model.Room;
@@ -18,6 +19,7 @@ import com.mijeong.room.domain.repository.RoomRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -59,9 +61,25 @@ class RoomCommandService implements RoomCommandUseCase {
 		RoomInfo info = room.getInfo()
 				.change(command.name(), command.description(), command.startDate(), command.endDate());
 		roomRepository.update(room.changeInfo(info));
+		publishEdits(command, room.getInfo(), info);
 		int moved = info.tripDays() < oldTripDays ? tripPlanPort.moveItemsAfter(roomId, info.tripDays()) : 0;
 		// 한계: 늦게 도착한 것을 건너뛰는 규칙(ageMs)은 P0-나머지(오프라인)에서 더한다
 		return new RoomEditedView(roomId, roomEditUseCase.raiseVersion(roomId), moved, List.of());
+	}
+
+	/** 칸마다 한 줄이다. 값이 그대로인 칸은 받는 쪽이 적지 않는다. 기간을 줄여 옮겨진 일정은 적지 않는다. */
+	private void publishEdits(EditRoomCommand command, RoomInfo before, RoomInfo after) {
+		Instant now = clock.instant();
+		publishEdit(command, after, "name", before.name(), after.name(), now);
+		publishEdit(command, after, "description", before.description(), after.description(), now);
+		publishEdit(command, after, "startDate", before.startDate(), after.startDate(), now);
+		publishEdit(command, after, "endDate", before.endDate(), after.endDate(), now);
+	}
+
+	private void publishEdit(EditRoomCommand command, RoomInfo after, String field, @Nullable Object oldValue,
+			@Nullable Object newValue, Instant now) {
+		events.publishEvent(new RoomContentChangedEvent(command.roomId(), command.userId(), after.name(), field,
+				Objects.toString(oldValue, null), Objects.toString(newValue, null), now));
 	}
 
 	@Override

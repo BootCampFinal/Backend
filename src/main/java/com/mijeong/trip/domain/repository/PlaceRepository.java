@@ -28,6 +28,9 @@ public interface PlaceRepository {
 	/** 숨긴 것을 다시 보이게 하고 받은 폴더에 넣는다. */
 	void restore(long placeId, long folderId, Instant now);
 
+	/** 한 폴더의 후보지를 숨긴 것까지 모두 다른 폴더로 넣는다. */
+	void moveAllToFolder(long fromFolderId, long toFolderId, Instant now);
+
 	/** 담은 순서. */
 	List<Place> findAllByRoomId(long roomId);
 

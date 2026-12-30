@@ -9,6 +9,8 @@ interface SpringDataRoomMemberRepository extends JpaRepository<RoomMemberJpaEnti
 	/** 나갔거나 내보내진 사람도 찾는다. */
 	Optional<RoomMemberJpaEntity> findByRoomIdAndUserId(long roomId, long userId);
 
+	List<RoomMemberJpaEntity> findByRoomId(long roomId);
+
 	int countByRoomIdAndStatus(long roomId, String status);
 
 	Optional<RoomMemberJpaEntity> findByRoomIdAndUserIdAndStatus(long roomId, long userId, String status);

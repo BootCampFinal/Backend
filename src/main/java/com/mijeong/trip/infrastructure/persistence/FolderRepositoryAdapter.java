@@ -4,6 +4,7 @@ import com.mijeong.trip.domain.model.Folder;
 import com.mijeong.trip.domain.repository.FolderRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -31,6 +32,17 @@ class FolderRepositoryAdapter implements FolderRepository {
 	@Override
 	public void restore(long folderId, Instant now) {
 		folders.restore(folderId, now);
+	}
+
+	@Override
+	public Optional<Folder> findIncludingHidden(long roomId, long folderId) {
+		return folders.findByIdAndRoomId(folderId, roomId).map(FolderJpaEntity::toDomain);
+	}
+
+	@Override
+	public Optional<Folder> findByName(long roomId, String name) {
+		return folders.findFirstByRoomIdAndDeletionIdIsNullAndNameOrderById(roomId, name)
+				.map(FolderJpaEntity::toDomain);
 	}
 
 	@Override

@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 class DeleteRoomApiTest {
 
 	private static final List<String> TABLES = List.of("folders", "tags", "places", "plan_items", "deletions",
-			"room_members", "invites", "edit_requests");
+			"room_members", "invites", "edit_requests", "change_logs");
 
 	@Autowired
 	MockMvc mvc;

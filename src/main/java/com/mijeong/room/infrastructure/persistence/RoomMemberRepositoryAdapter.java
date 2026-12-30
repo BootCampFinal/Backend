@@ -58,6 +58,11 @@ class RoomMemberRepositoryAdapter implements RoomMemberRepository {
 	}
 
 	@Override
+	public List<RoomMember> findAllIncludingEnded(long roomId) {
+		return members.findByRoomId(roomId).stream().map(RoomMemberJpaEntity::toDomain).toList();
+	}
+
+	@Override
 	public List<RoomMember> findAllByRoomId(long roomId) {
 		return members.findByRoomIdAndStatusOrderById(roomId, ACTIVE).stream().map(RoomMemberJpaEntity::toDomain)
 				.toList();

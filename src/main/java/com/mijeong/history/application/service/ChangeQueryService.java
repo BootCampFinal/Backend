@@ -35,9 +35,10 @@ class ChangeQueryService implements ChangeQueryUseCase {
 		// 나가거나 내보낸 사람의 닉네임도 찾는다
 		Map<Long, String> nicknames = userPort.getNicknames(page.stream().map(ChangeLog::userId)
 				.collect(Collectors.toSet()));
+		Map<Long, Long> memberIds = roomPort.getMemberIds(roomId);
 		return new ChangePageView(page.stream()
-				.map(log -> new ChangeView(log.id(), nicknames.get(log.userId()), log.action(), log.targetType(),
-						log.targetId(), log.targetName(), log.field(), log.oldValue(), log.newValue(), log.changedAt()))
+				.map(log -> new ChangeView(log.id(), memberIds.get(log.userId()), nicknames.get(log.userId()),
+						log.action(), log.targetType(), log.targetId(), log.targetName(), log.field(), log.oldValue(), log.newValue(), log.changedAt()))
 				.toList(), found.size() > PAGE_SIZE);
 	}
 }
