@@ -36,6 +36,8 @@ class ChangeQueryService implements ChangeQueryUseCase {
 		Map<Long, String> nicknames = userPort.getNicknames(page.stream().map(ChangeLog::userId)
 				.collect(Collectors.toSet()));
 		Map<Long, Long> memberIds = roomPort.getMemberIds(roomId);
+		// 읽는 사이에 회의실이 지워졌으면 일행 번호가 비어 있다. 다시 확인해 404를 준다
+		roomPort.requireMember(roomId, userId);
 		return new ChangePageView(page.stream()
 				.map(log -> new ChangeView(log.id(), memberIds.get(log.userId()), nicknames.get(log.userId()),
 						log.action(), log.targetType(), log.targetId(), log.targetName(), log.field(), log.oldValue(), log.newValue(), log.changedAt()))

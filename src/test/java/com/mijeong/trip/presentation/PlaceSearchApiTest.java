@@ -154,6 +154,14 @@ class PlaceSearchApiTest {
 		assertThat(output.getAll()).doesNotContain("33.4567891").doesNotContain("126.1234567");
 	}
 
+	@Test
+	void 하이픈이_있는_주소로도_찾는다() throws Exception {
+		long house = place(word + " 민박", "제주특별자치도 제주시 " + word + "길 92-17", "ETC", 10, 10);
+
+		assertThat(search(word + "길 92-17")).containsExactly(house);
+		assertThat(search(word + "길 9217")).containsExactly(house);
+	}
+
 	private long place(String name, String address, String tagCode, double latitude, double longitude) {
 		long id = data.publicPlace(name, name.replaceAll("[^\\p{L}\\p{N}]", ""), address, tagCode, true);
 		jdbc.update("UPDATE public_places SET latitude = ?, longitude = ? WHERE id = ?", latitude, longitude, id);

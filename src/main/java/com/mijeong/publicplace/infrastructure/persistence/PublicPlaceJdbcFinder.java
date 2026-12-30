@@ -66,7 +66,8 @@ class PublicPlaceJdbcFinder implements PublicPlaceFinder {
 			any.add("search_name LIKE ?");
 			values.add("%" + word.text() + "%");
 			if (word.address() != null) {
-				any.add("address LIKE ?");
+				// 검색어에서는 기호를 뺐으므로 번지의 하이픈도 빼고 견준다
+				any.add("REPLACE(address, '-', '') LIKE ?");
 				values.add("%" + word.address() + "%");
 			}
 			if (word.tagCode() != null) {
