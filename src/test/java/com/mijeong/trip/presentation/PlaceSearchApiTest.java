@@ -158,8 +158,10 @@ class PlaceSearchApiTest {
 	void 하이픈이_있는_주소로도_찾는다() throws Exception {
 		long house = place(word + " 민박", "제주특별자치도 제주시 " + word + "길 92-17", "ETC", 10, 10);
 
+		long other = place(word + " 펜션", "제주특별자치도 제주시 " + word + "길 921-7", "ETC", 10, 10);
+
 		assertThat(search(word + "길 92-17")).containsExactly(house);
-		assertThat(search(word + "길 9217")).containsExactly(house);
+		assertThat(search(word + "길 921-7")).containsExactly(other);
 	}
 
 	private long place(String name, String address, String tagCode, double latitude, double longitude) {
