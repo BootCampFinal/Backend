@@ -72,6 +72,10 @@ Frontend의 API 타입을 만들 때 쓴다. `SPRINGDOC_APIDOCS_ENABLED=true`를
 - 실패하면 아무것도 바뀌지 않는다. 제주가 아닌 자료가 섞여 있으면 멈춘다.
 - 넣는 업종과 태그는 `PlaceCategory`에 있다.
 
+## 배포
+
+AWS 서버에 올리는 순서, 새 버전 올리기, 되돌리기, 환경변수는 [`deploy/README.md`](deploy/README.md)를 본다.
+
 ## 폴더
 
 기능 폴더는 그 기능을 만들 때 `com.mijeong` 아래에 더하고, 안을 `presentation`, `application`, `domain`, `infrastructure`로 나눈다. 이름과 의존 방향은 Docs의 `conventions.md`를 따르고, `ArchitectureTest`가 검사한다. DB 마이그레이션은 `src/main/resources/db/migration/`에 둔다.

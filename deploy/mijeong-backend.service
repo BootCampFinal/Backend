@@ -1,0 +1,16 @@
+[Unit]
+Description=Mijeong Backend
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+User=mijeong
+WorkingDirectory=/home/mijeong/app
+EnvironmentFile=/etc/mijeong/backend.env
+ExecStart=/usr/bin/java -Xmx1g -jar /home/mijeong/app/backend.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
