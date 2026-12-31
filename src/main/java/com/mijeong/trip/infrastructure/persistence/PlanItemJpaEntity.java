@@ -32,6 +32,7 @@ class PlanItemJpaEntity {
 	private String memo;
 	private long createdBy;
 	/** 뺐으면 삭제 기록 번호. 비어 있어야 보인다. */
+	@lombok.Getter
 	private Long deletionId;
 	private Instant createdAt;
 	private Instant updatedAt;

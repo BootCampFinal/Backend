@@ -25,6 +25,9 @@ public interface ItineraryRepository {
 	/** 그 삭제 기록으로 숨긴 항목. 일차와 그 안의 순서대로. */
 	List<PlanItem> findHidden(long deletionId);
 
+	/** 이 삭제보다 뒤에 지워 아직 되돌리지 않은 항목. 삭제한 순서대로 묶고, 묶음 안은 일차와 순서대로. */
+	List<List<PlanItem>> findHiddenAfter(long roomId, long deletionId);
+
 	/** 그 삭제 기록으로 숨긴 항목을 모두 다시 보이게 한다. */
 	void restore(List<Long> itemIds, Instant now);
 

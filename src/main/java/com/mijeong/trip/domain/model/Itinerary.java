@@ -76,6 +76,51 @@ public class Itinerary {
 		return changed;
 	}
 
+	/**
+	 * 숨긴 항목의 순서는 지운 때에 보이던 것을 기준으로 적혀 있다. 지운 순서와 다르게 되돌리면 그 기준이 달라지므로 다시 센다.
+	 * 뒤에 지운 것을 거꾸로 끼워 넣어 이번 삭제 직전의 모습을 만든 뒤, 앞의 삭제부터 다시 빼며 번호를 읽는다.
+	 *
+	 * @param hidden 지금 되돌리는 삭제가 숨겼던 항목. 일차와 그 안의 순서대로
+	 * @param skippedPlaceIds 되돌리지 않는 후보지
+	 * @param later 그 뒤에 지워 아직 숨어 있는 항목. 삭제한 순서대로 묶고, 묶음 안은 순서대로
+	 */
+	public Repositioned reposition(List<PlanItem> hidden, Set<Long> skippedPlaceIds, List<List<PlanItem>> later,
+			Instant now) {
+		List<PlanItem> restored = new ArrayList<>();
+		List<PlanItem> moved = new ArrayList<>();
+		// 여행 기간 밖이 된 항목은 날짜 미정 칸 끝에 붙으므로 그대로 둔다
+		hidden.stream().filter(this::isOutsideTrip).forEach(restored::add);
+		hidden.stream().filter(item -> !isOutsideTrip(item)).map(PlanItem::dayNumber).distinct().forEach(day -> {
+			List<PlanItem> line = new ArrayList<>(
+					items.stream().filter(item -> Objects.equals(item.dayNumber(), day)).toList());
+			List<List<PlanItem>> ofDay = later.stream()
+					.map(group -> group.stream().filter(item -> Objects.equals(item.dayNumber(), day)).toList())
+					.toList();
+			for (int group = ofDay.size() - 1; group >= 0; group--) {
+				insert(line, ofDay.get(group));
+			}
+			List<PlanItem> ofRestored = hidden.stream().filter(item -> Objects.equals(item.dayNumber(), day)).toList();
+			insert(line, ofRestored);
+			List<PlanItem> remaining = new ArrayList<>(line);
+			ofDay.forEach(remaining::removeAll);
+			ofRestored.forEach(item -> restored.add(item.placeAt(day, remaining.indexOf(item), now)));
+			line.removeIf(item -> ofRestored.contains(item) && skippedPlaceIds.contains(item.placeId()));
+			for (List<PlanItem> group : ofDay) {
+				for (PlanItem item : group) {
+					if (line.indexOf(item) != item.position()) {
+						moved.add(item.placeAt(day, line.indexOf(item), now));
+					}
+				}
+				line.removeAll(group);
+			}
+		});
+		return new Repositioned(restored, moved);
+	}
+
+	private static void insert(List<PlanItem> line, List<PlanItem> group) {
+		group.forEach(item -> line.add(Math.min(item.position(), line.size()), item));
+	}
+
 	private boolean isOutsideTrip(PlanItem item) {
 		return item.dayNumber() != null && item.dayNumber() > tripDays;
 	}
@@ -183,6 +228,13 @@ public class Itinerary {
 		if (dayNumber != null && (dayNumber < 1 || dayNumber > tripDays)) {
 			throw BusinessException.invalidInput(List.of(new FieldError("dayNumber", "여행 기간 안의 날을 골라 주세요.")));
 		}
+	}
+
+	/**
+	 * @param restored 되돌릴 항목. 순서를 지금 기준으로 다시 센 것
+	 * @param moved 순서를 바꿔 적어야 하는, 아직 숨어 있는 항목
+	 */
+	public record Repositioned(List<PlanItem> restored, List<PlanItem> moved) {
 	}
 
 	/**

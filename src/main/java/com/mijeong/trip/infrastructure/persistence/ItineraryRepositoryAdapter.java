@@ -3,7 +3,9 @@ package com.mijeong.trip.infrastructure.persistence;
 import com.mijeong.trip.domain.model.PlanItem;
 import com.mijeong.trip.domain.repository.ItineraryRepository;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -42,6 +44,14 @@ class ItineraryRepositoryAdapter implements ItineraryRepository {
 	@Override
 	public List<PlanItem> findHidden(long deletionId) {
 		return planItems.findHidden(deletionId).stream().map(PlanItemJpaEntity::toDomain).toList();
+	}
+
+	@Override
+	public List<List<PlanItem>> findHiddenAfter(long roomId, long deletionId) {
+		return planItems.findHiddenAfter(roomId, deletionId).stream()
+				.collect(Collectors.groupingBy(PlanItemJpaEntity::getDeletionId, LinkedHashMap::new,
+						Collectors.mapping(PlanItemJpaEntity::toDomain, Collectors.toList())))
+				.values().stream().toList();
 	}
 
 	@Override

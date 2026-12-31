@@ -1,5 +1,6 @@
 package com.mijeong.history.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
@@ -9,8 +10,11 @@ import org.springframework.data.jpa.repository.Query;
 
 interface SpringDataChangeLogRepository extends JpaRepository<ChangeLogJpaEntity, Long> {
 
-	boolean existsByRoomIdAndTargetTypeAndTargetIdAndActionInAndIdGreaterThan(long roomId, String targetType,
-			long targetId, List<String> actions, long id);
+	@Query("""
+			SELECT COUNT(c) FROM ChangeLogJpaEntity c
+			WHERE c.roomId = :roomId AND c.id > :id AND c.action IN ('DELETE', 'UNDO')
+			AND ((c.targetType = :targetType AND c.targetId = :targetId) OR c.targetType IN :types)""")
+	long countRemovalsAfter(long roomId, String targetType, long targetId, Collection<String> types, long id);
 
 	@Modifying
 	@Query("DELETE FROM ChangeLogJpaEntity c WHERE c.roomId = :roomId")
