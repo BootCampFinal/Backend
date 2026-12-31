@@ -3,6 +3,8 @@ package com.mijeong.global.security;
 import com.mijeong.global.error.ErrorCode;
 import jakarta.servlet.DispatcherType;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -64,6 +66,8 @@ class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/invites/{code}").permitAll()
 						// API-04. 켜진 서비스는 앞의 필터가 먼저 처리하고, 나머지는 화면으로 돌려보낸다
 						.requestMatchers(HttpMethod.GET, "/oauth2/authorization/{provider}").permitAll()
+						// 로드 밸런서(ALB)가 서버가 살아 있는지 본다. 켜졌는지만 답한다
+						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 						.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll()
 						.anyRequest().authenticated())
 				// 화면이 XSRF-TOKEN 쿠키를 읽어 X-XSRF-TOKEN 헤더로 보낸다. 로그인하지 않은 응답에도 쿠키를 준다
@@ -79,8 +83,14 @@ class SecurityConfig {
 	}
 
 	@Bean
-	CsrfTokenRepository csrfTokenRepository() {
-		return CookieCsrfTokenRepository.withHttpOnlyFalse();
+	CsrfTokenRepository csrfTokenRepository(
+			@Value("${server.servlet.session.cookie.secure:#{null}}") @Nullable Boolean secure) {
+		CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+		// 로그인 쿠키와 같은 설정을 따른다. 정하지 않으면 요청이 https일 때만 Secure가 붙는다
+		if (secure != null) {
+			repository.setCookieCustomizer(cookie -> cookie.secure(secure));
+		}
+		return repository;
 	}
 
 	@Bean

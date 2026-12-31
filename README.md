@@ -7,7 +7,7 @@
 
 ## 실행 방법
 
-필요한 것: JDK 21, MySQL 8.0
+필요한 것: JDK 21, MySQL 8.4
 
 | 환경변수 | 기본값 | 설명 |
 |---|---|---|
@@ -16,6 +16,7 @@
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/mijeong?createDatabaseIfNotExist=true` | `mijeong` DB가 없으면 만든다 |
 | `SPRINGDOC_APIDOCS_ENABLED` | `false` | `true`면 API 문서를 연다. 배포한 서버에는 넣지 않는다 |
 | `FRONTEND_ORIGINS` | `http://localhost:3000` | WebSocket 연결을 받아 줄 화면 주소. 여러 개면 쉼표로 나눈다. 첫 번째 주소는 소셜 로그인이 끝난 뒤 돌아갈 곳이다. 배포한 서버에는 실제 화면 주소를 넣는다 |
+| `SERVER_SERVLET_SESSION_COOKIE_SECURE` | 없음 | 배포한 서버에는 `true`를 넣는다. 로그인 쿠키와 CSRF 쿠키를 https에서만 보낸다. 앞의 CloudFront와 ALB가 서버에는 http로 넘겨주어 저절로 켜지지 않는다 |
 | `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 없음 | 카카오 로그인의 REST API 키와 Client Secret. 둘 다 있어야 켜진다 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | 없음 | 구글 로그인의 OAuth 클라이언트 ID와 비밀번호. 둘 다 있어야 켜진다 |
 | `TOUR_API_KEY` | 없음 | TourAPI 인증키(Decoding 키). 관광지를 새 자료로 바꿀 때만 필요하다. 평소에는 넣지 않는다 |
@@ -38,6 +39,21 @@ $env:SPRING_DATASOURCE_PASSWORD = "내 비밀번호"
 .\gradlew.bat build   # 빌드와 테스트
 .\gradlew.bat test --tests "*ArchitectureTest"   # 구조 검사만. MySQL 없이 된다
 ```
+
+### Docker로 한 번에 켜기
+
+배포할 때와 같은 이미지로 화면, 서버, DB를 함께 켠다. Docker Desktop이 켜져 있고, Frontend 레포가 이 레포 옆에 `frontend` 폴더로 있어야 한다. 개발용 서버(`npm run dev`)는 3000번을 같이 쓰므로 먼저 끈다.
+
+1. `deploy/.env.example`을 `deploy/.env`로 복사해 채운다. 채운 파일은 커밋하지 않는다.
+2. 켠다. 주소는 http://localhost:3000 이다.
+
+   ```powershell
+   docker compose -f deploy/compose.yml up --build
+   ```
+
+끌 때는 `docker compose -f deploy/compose.yml down`이고, DB는 남는다. 끝에 `-v`를 붙이면 DB까지 지운다.
+
+서버가 살아 있는지는 `/actuator/health`로 본다. 배포하면 ALB가 8080 포트의 이 주소를 확인한다. 처음 켤 때 장소 자료를 넣는 동안에는 503이고, 다 넣으면 200이다.
 
 ### API 문서
 
