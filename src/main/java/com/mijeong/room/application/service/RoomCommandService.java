@@ -10,6 +10,7 @@ import com.mijeong.room.application.usecase.RoomEditedView;
 import com.mijeong.room.domain.event.RoomContentChangedEvent;
 import com.mijeong.room.domain.event.RoomDeletedEvent;
 import com.mijeong.room.domain.model.Invite;
+import com.mijeong.room.domain.model.Journey;
 import com.mijeong.room.domain.model.Room;
 import com.mijeong.room.domain.model.RoomInfo;
 import com.mijeong.room.domain.model.RoomMember;
@@ -43,8 +44,9 @@ class RoomCommandService implements RoomCommandUseCase {
 	@Transactional
 	public RoomCreatedView createRoom(CreateRoomCommand command) {
 		RoomInfo info = RoomInfo.of(command.name(), command.description(), command.startDate(), command.endDate());
+		Journey journey = Journey.of(command.departure(), command.destination(), command.transport());
 		Instant now = clock.instant();
-		Room room = roomRepository.add(Room.create(info, now));
+		Room room = roomRepository.add(Room.create(info, journey, now));
 		roomMemberRepository.add(RoomMember.owner(room.getId(), command.userId(), now));
 		inviteRepository.add(Invite.create(room.getId(), now));
 		tripPlanPort.createDefaults(room.getId());
@@ -60,20 +62,30 @@ class RoomCommandService implements RoomCommandUseCase {
 		Room room = roomRepository.findById(roomId).orElseThrow();
 		RoomInfo info = room.getInfo()
 				.change(command.name(), command.description(), command.startDate(), command.endDate());
-		roomRepository.update(room.changeInfo(info));
-		publishEdits(command, room.getInfo(), info);
+		Journey journey = room.getJourney()
+				.change(command.departure(), command.destination(), command.transport());
+		Room changed = room.changeInfo(info, journey);
+		roomRepository.update(changed);
+		publishEdits(command, room, changed);
 		int moved = info.tripDays() < oldTripDays ? tripPlanPort.moveItemsAfter(roomId, info.tripDays()) : 0;
 		// 한계: 늦게 도착한 것을 건너뛰는 규칙(ageMs)은 P0-나머지(오프라인)에서 더한다
 		return new RoomEditedView(roomId, roomEditUseCase.raiseVersion(roomId), moved, List.of());
 	}
 
 	/** 칸마다 한 줄이다. 값이 그대로인 칸은 받는 쪽이 적지 않는다. 기간을 줄여 옮겨진 일정은 적지 않는다. */
-	private void publishEdits(EditRoomCommand command, RoomInfo before, RoomInfo after) {
+	private void publishEdits(EditRoomCommand command, Room oldRoom, Room newRoom) {
 		Instant now = clock.instant();
+		RoomInfo before = oldRoom.getInfo();
+		RoomInfo after = newRoom.getInfo();
 		publishEdit(command, after, "name", before.name(), after.name(), now);
 		publishEdit(command, after, "description", before.description(), after.description(), now);
 		publishEdit(command, after, "startDate", before.startDate(), after.startDate(), now);
 		publishEdit(command, after, "endDate", before.endDate(), after.endDate(), now);
+		Journey from = oldRoom.getJourney();
+		Journey to = newRoom.getJourney();
+		publishEdit(command, after, "departure", from.departure(), to.departure(), now);
+		publishEdit(command, after, "destination", from.destination(), to.destination(), now);
+		publishEdit(command, after, "transport", from.transport(), to.transport(), now);
 	}
 
 	private void publishEdit(EditRoomCommand command, RoomInfo after, String field, @Nullable Object oldValue,

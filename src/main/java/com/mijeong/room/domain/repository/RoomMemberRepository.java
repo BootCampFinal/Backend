@@ -2,7 +2,9 @@ package com.mijeong.room.domain.repository;
 
 import com.mijeong.room.domain.model.RoomMember;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** 조회는 모두 참여 중인 일행만 돌려준다. */
@@ -14,6 +16,9 @@ public interface RoomMemberRepository {
 	void join(RoomMember member);
 
 	int count(long roomId);
+
+	/** 회의실마다 지금의 인원. */
+	Map<Long, Integer> countByRoomIds(Collection<Long> roomIds);
 
 	Optional<RoomMember> find(long roomId, long userId);
 

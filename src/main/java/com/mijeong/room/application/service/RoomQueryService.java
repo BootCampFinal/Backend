@@ -10,6 +10,7 @@ import com.mijeong.room.application.usecase.RoomDetailView.MemberView;
 import com.mijeong.room.application.usecase.RoomDetailView.MyEditRequestView;
 import com.mijeong.room.application.usecase.RoomQueryUseCase;
 import com.mijeong.room.domain.model.EditRequestStatus;
+import com.mijeong.room.domain.model.Journey;
 import com.mijeong.room.domain.model.Room;
 import com.mijeong.room.domain.model.RoomInfo;
 import com.mijeong.room.domain.model.RoomMember;
@@ -39,8 +40,9 @@ class RoomQueryService implements RoomQueryUseCase {
 	public MyRoomsView getMyRooms(long userId) {
 		Map<Long, RoomRole> roles = roomMemberRepository.findAllByUserId(userId).stream()
 				.collect(Collectors.toMap(RoomMember::roomId, RoomMember::role));
+		Map<Long, Integer> memberCounts = roomMemberRepository.countByRoomIds(roles.keySet());
 		return new MyRoomsView(roomRepository.findAllRecentFirst(roles.keySet()).stream()
-				.map(room -> toMyRoomView(room, roles.get(room.getId())))
+				.map(room -> toMyRoomView(room, roles.get(room.getId()), memberCounts.get(room.getId())))
 				.toList());
 	}
 
@@ -66,11 +68,13 @@ class RoomQueryService implements RoomQueryUseCase {
 		RoomMember me = roomAccess.requireMember(roomId, userId);
 		Room room = getRoom(roomId);
 		RoomInfo info = room.getInfo();
+		Journey journey = room.getJourney();
 		List<MemberView> members = roomMemberRepository.findAllByRoomId(roomId).stream()
 				.map(member -> new MemberView(member.id(), member.userId(), member.role().name()))
 				.toList();
 		return new RoomDetailView(room.getId(), info.name(), info.description(), room.getCountry(), info.startDate(),
-				info.endDate(), room.getLinkRole().name(), room.getVersion(), me.id(), members, findEditRequests(me),
+				info.endDate(), journey.departure(), journey.destination(), journey.transportName(),
+				room.getLinkRole().name(), room.getVersion(), me.id(), members, findEditRequests(me),
 				findMyEditRequest(me));
 	}
 
@@ -104,9 +108,10 @@ class RoomQueryService implements RoomQueryUseCase {
 		return roomRepository.findById(roomId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}
 
-	private static MyRoomView toMyRoomView(Room room, RoomRole myRole) {
+	private static MyRoomView toMyRoomView(Room room, RoomRole myRole, int memberCount) {
 		RoomInfo info = room.getInfo();
-		return new MyRoomView(room.getId(), info.name(), info.startDate(), info.endDate(), myRole.name(),
-				room.getUpdatedAt());
+		Journey journey = room.getJourney();
+		return new MyRoomView(room.getId(), info.name(), info.startDate(), info.endDate(), journey.departure(),
+				journey.destination(), journey.transportName(), memberCount, myRole.name(), room.getUpdatedAt());
 	}
 }

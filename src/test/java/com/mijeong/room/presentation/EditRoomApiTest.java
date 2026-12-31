@@ -89,6 +89,31 @@ class EditRoomApiTest {
 	}
 
 	@Test
+	void 출발지와_도착지와_교통수단도_보낸_칸만_바꾸고_null로_비운다() throws Exception {
+		edit(chulsoo, "{\"departure\": \"서울\", \"destination\": \"부산\", \"transport\": \"TRAIN\"}").data("");
+		assertJourney("서울", "부산", "TRAIN");
+		edit(younghee, "{\"transport\": \"PLANE\"}").data("");
+		edit(younghee, "{\"name\": \"부산 2박\"}").data("");
+		assertJourney("서울", "부산", "PLANE");
+		edit(younghee, "{\"departure\": null, \"transport\": null}").data("");
+		assertJourney(null, "부산", null);
+
+		edit(younghee, "{\"transport\": \"plane\"}").fails(400, "INVALID_INPUT");
+		edit(minsu, "{\"destination\": \"제주\"}").fails(403, "FORBIDDEN");
+		assertJourney(null, "부산", null);
+		assertThat(jdbc.queryForList(
+				"SELECT CONCAT(field, ':', COALESCE(old_value, ''), '>', COALESCE(new_value, '')) FROM change_logs"
+						+ " WHERE room_id = ? AND field IN ('departure', 'destination', 'transport')",
+				String.class, roomId)).contains("destination:>부산");
+	}
+
+	private void assertJourney(String departure, String destination, String transport) {
+		assertThat(jdbc.queryForMap("SELECT departure, destination, transport FROM rooms WHERE id = ?", roomId))
+				.containsEntry("departure", departure).containsEntry("destination", destination)
+				.containsEntry("transport", transport);
+	}
+
+	@Test
 	void t14_2일로_줄이면_3일차_항목이_날짜_미정_끝으로_간다() throws Exception {
 		long undated = add(null);
 		long first = add(1);
