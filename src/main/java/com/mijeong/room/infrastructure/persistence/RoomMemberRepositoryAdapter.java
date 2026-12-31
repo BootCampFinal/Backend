@@ -5,8 +5,11 @@ import static com.mijeong.room.infrastructure.persistence.RoomMemberJpaEntity.AC
 import com.mijeong.room.domain.model.RoomMember;
 import com.mijeong.room.domain.repository.RoomMemberRepository;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -30,6 +33,13 @@ class RoomMemberRepositoryAdapter implements RoomMemberRepository {
 	@Override
 	public int count(long roomId) {
 		return members.countByRoomIdAndStatus(roomId, ACTIVE);
+	}
+
+	/** 한 회의실은 8명까지라 줄을 읽어서 센다. */
+	@Override
+	public Map<Long, Integer> countByRoomIds(Collection<Long> roomIds) {
+		return members.findByRoomIdInAndStatus(roomIds, ACTIVE).stream().map(RoomMemberJpaEntity::toDomain)
+				.collect(Collectors.toMap(RoomMember::roomId, member -> 1, Integer::sum));
 	}
 
 	@Override

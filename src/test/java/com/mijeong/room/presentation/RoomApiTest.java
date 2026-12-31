@@ -66,7 +66,7 @@ class RoomApiTest {
 		assertThat(state.at("/version").asLong()).isOne();
 		assertThat(state.at("/room")).isEqualTo(json.readTree("""
 				{"id": %d, "name": "부산 2박", "description": null, "country": "KR", "startDate": null, "endDate": null,
-				 "linkRole": "VIEWER"}""".formatted(roomId)));
+				 "departure": null, "destination": null, "transport": null, "linkRole": "VIEWER"}""".formatted(roomId)));
 		assertThat(state.at("/members").size()).isOne();
 		assertThat(state.at("/members/0/id").asLong()).isEqualTo(state.at("/myMemberId").asLong());
 		assertThat(state.at("/members/0/nickname").asString()).isEqualTo("영희");
@@ -105,11 +105,33 @@ class RoomApiTest {
 	}
 
 	@Test
+	void 출발지와_도착지와_교통수단과_인원이_목록과_회의실에_보인다() throws Exception {
+		long roomId = create(younghee, """
+				{"name": "부산", "departure": " 서울 ", "destination": "부산", "transport": "TRAIN"}""")
+				.body().at("/data/id").asLong();
+		create(younghee, "{\"name\": \"혼자\", \"departure\": \"  \"}");
+		data.join(roomId, jisu, "EDITOR", "ACTIVE");
+		data.join(roomId, data.user("철수"), "EDITOR", "LEFT");
+
+		JsonNode room = state(younghee, roomId, "").body().at("/data/room");
+		assertThat(room.at("/departure").asString()).isEqualTo("서울");
+		assertThat(room.at("/destination").asString()).isEqualTo("부산");
+		assertThat(room.at("/transport").asString()).isEqualTo("TRAIN");
+		JsonNode items = api.get(younghee, "/api/rooms").body().at("/data/items");
+		assertThat(items.valueStream().map(item -> item.at("/name").asString() + "/" + item.at("/departure").asString("없음")
+				+ "/" + item.at("/destination").asString("없음") + "/" + item.at("/transport").asString("없음") + "/"
+				+ item.at("/memberCount").asInt()))
+				.containsExactlyInAnyOrder("부산/서울/부산/TRAIN/2", "혼자/없음/없음/없음/1");
+	}
+
+	@Test
 	void t08_t09_t11_t12_t13_규칙에_어긋나면_400이고_아무것도_생기지_않는다() throws Exception {
 		for (String body : List.of("{}", "{\"name\": \"\"}", "{\"name\": \"" + "가".repeat(31) + "\"}",
 				"{\"name\": \"부산\", \"startDate\": \"2027-02-06\", \"endDate\": \"2027-03-08\"}",
 				"{\"name\": \"부산\", \"startDate\": \"2027-02-06\", \"endDate\": \"2027-02-05\"}",
 				"{\"name\": \"부산\", \"startDate\": \"2027-02-06\"}",
+				"{\"name\": \"부산\", \"destination\": \"" + "가".repeat(11) + "\"}",
+				"{\"name\": \"부산\", \"transport\": \"ROCKET\"}",
 				"{\"name\": \"부산\", \"startDate\": \"2027-02-30\", \"endDate\": \"2027-03-01\"}")) {
 			create(younghee, body).fails(400, "INVALID_INPUT");
 		}
@@ -141,7 +163,8 @@ class RoomApiTest {
 		JsonNode mine = api.get(younghee, "/api/rooms").body().at("/data/items");
 		assertThat(mine.valueStream().map(room -> room.at("/id").asLong())).containsExactly(old, recent, left);
 		assertThat(mine.at("/0")).isEqualTo(json.readTree("""
-				{"id": %d, "name": "먼저", "startDate": null, "endDate": null, "myRole": "OWNER",
+				{"id": %d, "name": "먼저", "startDate": null, "endDate": null, "departure": null,
+				 "destination": null, "transport": null, "memberCount": 2, "myRole": "OWNER",
 				 "updatedAt": "2030-01-01T00:00:00Z"}""".formatted(old)));
 
 		JsonNode jisus = api.get(jisu, "/api/rooms").body().at("/data/items");

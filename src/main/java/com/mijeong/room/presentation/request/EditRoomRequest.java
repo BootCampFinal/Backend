@@ -13,9 +13,13 @@ public record EditRoomRequest(
 		@Nullable Optional<String> name,
 		@Nullable Optional<String> description,
 		@Nullable Optional<LocalDate> startDate,
-		@Nullable Optional<LocalDate> endDate) {
+		@Nullable Optional<LocalDate> endDate,
+		@Nullable Optional<String> departure,
+		@Nullable Optional<String> destination,
+		@Nullable Optional<String> transport) {
 
 	public EditRoomCommand toCommand(long userId, long roomId) {
-		return new EditRoomCommand(userId, roomId, name, description, startDate, endDate);
+		return new EditRoomCommand(userId, roomId, name, description, startDate, endDate, departure,
+				destination, transport);
 	}
 }

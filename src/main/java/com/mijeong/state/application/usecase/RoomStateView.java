@@ -28,7 +28,8 @@ public record RoomStateView(
 	}
 
 	public record StateRoom(long id, String name, @Nullable String description, String country,
-			@Nullable LocalDate startDate, @Nullable LocalDate endDate, String linkRole) {
+			@Nullable LocalDate startDate, @Nullable LocalDate endDate, @Nullable String departure,
+			@Nullable String destination, @Nullable String transport, String linkRole) {
 	}
 
 	public record StateMember(long id, String nickname, String role, String status) {

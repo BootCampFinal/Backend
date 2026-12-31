@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 public record MyRoomsView(List<MyRoomView> items) {
 
 	public record MyRoomView(long id, String name, @Nullable LocalDate startDate, @Nullable LocalDate endDate,
+			@Nullable String departure, @Nullable String destination, @Nullable String transport, int memberCount,
 			String myRole, Instant updatedAt) {
 	}
 }

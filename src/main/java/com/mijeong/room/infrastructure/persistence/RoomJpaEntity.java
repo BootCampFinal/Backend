@@ -1,8 +1,10 @@
 package com.mijeong.room.infrastructure.persistence;
 
+import com.mijeong.room.domain.model.Journey;
 import com.mijeong.room.domain.model.Room;
 import com.mijeong.room.domain.model.RoomInfo;
 import com.mijeong.room.domain.model.RoomRole;
+import com.mijeong.room.domain.model.Transport;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -30,6 +32,9 @@ class RoomJpaEntity {
 	private String country;
 	private LocalDate startDate;
 	private LocalDate endDate;
+	private String departure;
+	private String destination;
+	private String transport;
 	private String linkRole;
 	private long version;
 	private Instant createdAt;
@@ -43,6 +48,9 @@ class RoomJpaEntity {
 		entity.country = room.getCountry();
 		entity.startDate = room.getInfo().startDate();
 		entity.endDate = room.getInfo().endDate();
+		entity.departure = room.getJourney().departure();
+		entity.destination = room.getJourney().destination();
+		entity.transport = room.getJourney().transportName();
 		entity.linkRole = room.getLinkRole().name();
 		entity.version = room.getVersion();
 		entity.createdAt = room.getCreatedAt();
@@ -51,7 +59,8 @@ class RoomJpaEntity {
 	}
 
 	Room toDomain() {
-		return Room.restore(id, new RoomInfo(name, description, startDate, endDate), country,
+		Journey journey = new Journey(departure, destination, transport == null ? null : Transport.valueOf(transport));
+		return Room.restore(id, new RoomInfo(name, description, startDate, endDate), journey, country,
 				RoomRole.valueOf(linkRole), version, createdAt, updatedAt);
 	}
 }

@@ -58,7 +58,7 @@ class RoomEditServiceTest {
 	void 회의실을_만든다() {
 		data = new RoomTestData(jdbc);
 		owner = data.user("영희");
-		roomId = roomCommandUseCase.createRoom(new CreateRoomCommand(owner, "부산", null, null, null)).id();
+		roomId = roomCommandUseCase.createRoom(new CreateRoomCommand(owner, "부산", null, null, null, null, null, null)).id();
 	}
 
 	@AfterEach
@@ -71,7 +71,7 @@ class RoomEditServiceTest {
 		doThrow(new IllegalStateException("폴더 실패")).when(tripPlanPort).createDefaults(anyLong());
 
 		assertThatThrownBy(() -> roomCommandUseCase
-				.createRoom(new CreateRoomCommand(owner, "되돌릴 회의실", null, null, null))).hasMessage("폴더 실패");
+				.createRoom(new CreateRoomCommand(owner, "되돌릴 회의실", null, null, null, null, null, null))).hasMessage("폴더 실패");
 
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM room_members WHERE user_id = ?", Integer.class, owner))
 				.isOne();

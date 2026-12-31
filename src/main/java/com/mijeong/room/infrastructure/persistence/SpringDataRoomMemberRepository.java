@@ -1,5 +1,6 @@
 package com.mijeong.room.infrastructure.persistence;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,8 @@ interface SpringDataRoomMemberRepository extends JpaRepository<RoomMemberJpaEnti
 	List<RoomMemberJpaEntity> findByRoomId(long roomId);
 
 	int countByRoomIdAndStatus(long roomId, String status);
+
+	List<RoomMemberJpaEntity> findByRoomIdInAndStatus(Collection<Long> roomIds, String status);
 
 	Optional<RoomMemberJpaEntity> findByRoomIdAndUserIdAndStatus(long roomId, long userId, String status);
 

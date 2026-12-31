@@ -105,6 +105,6 @@ class RoomStateQueryService implements RoomStateQueryUseCase {
 
 	private static StateRoom toStateRoom(RoomDetailView room) {
 		return new StateRoom(room.id(), room.name(), room.description(), room.country(), room.startDate(),
-				room.endDate(), room.linkRole());
+				room.endDate(), room.departure(), room.destination(), room.transport(), room.linkRole());
 	}
 }
